@@ -1,10 +1,16 @@
 # Agent Weave
 
-[Chinese edition](README.zh-CN.md) · Experimental · Linux x64 · MIT
+[中文版](https://github.com/E-blueee/agent-weave/blob/main/README.zh-CN.md) · Experimental · Linux x64 · MIT
 
-Keep project decisions available when switching coding agents. Agent Weave adds a memory panel, quota cards and draggable project groups to one specific build of [T3 Code](https://github.com/pingdotgg/t3code). It is an independent, unofficial patch. The desktop application and its assets are not distributed here. The patch supports English and Simplified Chinese.
+## What can get lost when you switch agents?
 
-**Language** · Open **Memory → Settings → Language**. The choice is saved by the local service and applies to the patch UI, quota cards and memory prompt templates. Existing notes, project names and the rest of T3 keep their original language.
+When you switch agents in a long [T3 Code](https://github.com/pingdotgg/t3code) thread, you can still scroll through the conversation. The next agent, however, may receive only part of that history. It might know that the table of contents is ready but miss the next step — testing whether duplicate headings get distinct anchors.
+
+**Agent Weave adds shared project memory to T3.** Save decisions, constraints and unfinished work as local notes. With automatic retrieval enabled, Agent Weave can include relevant notes with the next agent’s prompt. You can preview the selection and correct outdated notes without replaying the entire conversation.
+
+This unofficial patch also adds quota cards and draggable project groups. It supports one specific Linux build of T3 Code and includes no desktop binaries or assets.
+
+**Language** · Choose English or Simplified Chinese in **Memory → Settings → Language**. The local service saves your choice for the patch UI, quota cards and memory prompt templates. Existing notes, project names and the rest of T3 keep their original language.
 
 [Connect Qoder](#connect-qoder) · [Install the patch](#try-it-safely) · [Privacy](#privacy-and-scope)
 
