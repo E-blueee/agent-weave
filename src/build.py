@@ -73,6 +73,7 @@ def patch():
     out[p] = (
         read(p).replace(row, row + hooks)
         + source("project-drag.js")
+        + source("locale.js")
         + renderer()
         + quota_renderer()
     )

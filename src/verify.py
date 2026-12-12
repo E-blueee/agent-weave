@@ -214,6 +214,32 @@ print(
 )
 
 
+# Check English recording without retaining any changes in the fixture.
+with session(True) as c:
+    put(c, "settings", json.dumps(dict(record=True, language="en", inject=True)))
+    for i, (prompt, answer) in enumerate([
+        ("Remember to preserve file names.", "Saved."),
+        ("Test the exporter.", "Test results are ready."),
+    ]):
+        rid = f"sample-en-{i}"
+        db.execute(
+            f'insert into {P}runs values(?,"A","codex",?,?,"completed",?)',
+            (rid, i + 40, "2999", json.dumps({"userMessageId": rid})),
+        )
+        for role, text in (("user", prompt), ("assistant", answer)):
+            db.execute(
+                f'insert into {P}messages values("A",?,?,?,0,"2222","2222",?)',
+                (rid, rid if role == "user" else rid + "-reply", role,
+                 json.dumps({"creationSource": "web", "text": text})),
+            )
+    assert auto(c, db)
+    assert one(c, "select 1 from notes where kind='规则' and body='to preserve file names.'")
+    assert one(c, "select 1 from notes where kind='验证结论' and body='Test results are ready.'")
+    assert one(c, "select 1 from notes where body like 'Request · Test the exporter.%'")
+    db.rollback()
+    c.rollback()
+    print("PASS English recording and review candidates")
+
 # Roll back a completed turn and retry in the same native session.
 def simulated_run(n, status):
     rid = "run:thread:A:ordinal:" + str(n)
@@ -307,6 +333,22 @@ try:
   """.replace("PROVIDERS", json.dumps(agents))
     )
     subprocess.run(["node", "--input-type=module", "-e", js], check=True)
+    # Change only the service language. Do not rewrite notes or their IDs.
+    before = client({"op": "view"})["notes"]
+    for lang, label in [("zh-CN", "本地共享记忆"), ("en", "[Local memory")]:
+        client(dict(op="config", values={"language": lang}))
+        assert client({"op": "status"})["language"] == lang
+        sample = client({"op": "preview", "pid": pa, "q": "continue"})
+        assert label in sample["text"] and "specific A only" in sample["text"]
+        assert client({"op": "view"})["notes"] == before
+    try:
+        client(dict(op="config", values={"language": "unknown"}))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Unsupported language accepted")
+    assert client({"op": "status"})["language"] == "en"
+    print("PASS locale switching, invalid locale rejection and unchanged notes")
     client(dict(op="config", values={"enabled": False}))
     assert not client(arg(7))
     print("PASS one-click pause")
@@ -327,3 +369,12 @@ console.log('PASS offline fallback')
     ],
     check=True,
 )
+
+
+# Reopen the same fixture under a different OS locale.
+subprocess.run(
+    [sys.executable, "-c", "from memoryd import *; init(); assert dispatch({'op':'status'})['language']=='en'"],
+    env=dict(os.environ, LC_ALL="", LANG="zh_CN.UTF-8", LC_MESSAGES="zh_CN.UTF-8"),
+    check=True,
+)
+print("PASS persisted language after service initialization")

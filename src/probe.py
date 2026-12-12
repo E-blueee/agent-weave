@@ -72,7 +72,7 @@ async function send(agent,idx,Ct,Je=false,ge=false,Ze=false) {
  const msg=output.message;
  if(!msg.text.endsWith(Xe)||msg.attachments[0].id!=='pic'||input.message.text!==Xe||msg.text.slice(output.inlineContextLength??0)!==Xe)throw Error('original changed');
  if(Ct&&!msg.text.startsWith('past'))throw Error('handoff lost');
- return msg.text.includes('本地共享记忆');
+ return msg.text.includes('本地共享记忆')||msg.text.includes('[Local memory');
 }
 if(!await send('codex',1,false))throw Error('plain route bypassed memory');
 for(let i=2;i<=31;i++)if(await send('codex',i,false))throw Error('duplicate');

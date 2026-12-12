@@ -1,8 +1,12 @@
 # Agent Weave
 
-[简体中文](README.zh-CN.md) · Experimental · Linux x64 · MIT
+[Chinese edition](README.zh-CN.md) · Experimental · Linux x64 · MIT
 
-Keep project decisions available when switching coding agents. Agent Weave adds a memory panel, quota cards and draggable project groups to one specific build of [T3 Code](https://github.com/pingdotgg/t3code). It is an independent, unofficial patch. The desktop application and its assets are not distributed here. The panel and most record-detection rules use Simplified Chinese.
+Keep project decisions available when switching coding agents. Agent Weave adds a memory panel, quota cards and draggable project groups to one specific build of [T3 Code](https://github.com/pingdotgg/t3code). It is an independent, unofficial patch. The desktop application and its assets are not distributed here. The patch supports English and Simplified Chinese.
+
+**Language** · Open **Memory → Settings → Language**. The choice is saved by the local service and applies to the patch UI, quota cards and memory prompt templates. Existing notes, project names and the rest of T3 keep their original language.
+
+[Connect Qoder](#connect-qoder) · [Install the patch](#try-it-safely) · [Privacy](#privacy-and-scope)
 
 ## See the patch in action
 
@@ -10,25 +14,25 @@ These examples use fictional projects and simulated balances. Recording and retr
 
 **Project memory.** In Atlas Docs, a pinned formatting rule and the current task are active. The PDF export decision is still waiting for review.
 
-![Atlas Docs selected in the memory panel, with version numbers, delivery counts and one pending decision](docs/images/project-memory.png)
+![Atlas Docs selected in the memory panel, with version numbers, delivery counts and one pending decision](docs/images/en/project-memory.png)
 
 <details>
 <summary>Preview the context a new agent would receive</summary>
 
-The question asks what to test next for Markdown export. The local preview selects two notes, including the unfinished test for duplicate headings. The pending PDF decision stays out. Previewing does not call a model.
+The question asks what to test next for document export. The local preview selects two notes, including the unfinished test for duplicate headings. The pending PDF decision stays out. Previewing does not call a model.
 
-![Dark mode preview showing the formatting rule and current task, estimated at 261 tokens](docs/images/context-preview.png)
+![Dark mode preview showing the formatting rule and current task, estimated at 180 tokens](docs/images/en/context-preview.png)
 
 </details>
 
 **Project order and quotas.** The blue line shows where Paper Trail will land when you release it. Open a quota card to see the available balances and reset times. Demo API and Atlas illustrate custom JSON sources.
 
-![Sidebar with Paper Trail being dragged above Orbit UI, alongside expanded quota cards for four example sources](docs/images/sidebar-quotas.png)
+![Sidebar with Paper Trail being dragged above Orbit UI, alongside expanded quota cards for four example sources](docs/images/en/sidebar-quotas.png)
 
 | Feature | How to try it |
 | --- | --- |
-| Project memory | Open **记忆管理**, choose a project and add a note. Review revisions, inspect delivery history and preview a prompt. |
-| Handoff | Enable **自动加载与按需查询**. Relevant notes can follow the project across agents. Unchanged notes are deduplicated within a session. |
+| Project memory | Open **Memory**, choose a project and add a note. Review revisions, inspect delivery history and preview a prompt. |
+| Handoff | Enable **Automatic retrieval and manual lookup**. Relevant notes can follow the project across agents. Unchanged notes are deduplicated within a session. |
 | Quotas | Opt into local CLI adapters or supply a small JSON snapshot. A failed query is distinguishable from zero balance. |
 | Project order | Choose manual project sorting in T3. Drag the project header with a mouse, then release at the insertion line. |
 
@@ -54,7 +58,7 @@ python3 weave.py install "$APP" --db "$DB"
 python3 "$HOME/.agent-weave/service/memoryd.py"
 ```
 
-Reopen the extracted copy. For a first test, add a harmless project rule and preview a related question before enabling injection. In a terminal at the project root, you can also run `~/.agent-weave/service/recall "keyword"` after enabling retrieval.
+Reopen the extracted copy. For a first test, use a disposable project and add a harmless rule. Enable retrieval, then use **Preview context** to check a sample question before sending anything. In a terminal at the project root, you can also run `~/.agent-weave/service/recall "keyword"` after enabling retrieval.
 
 To start the service at login, stop the foreground process with Ctrl+C and install the optional **user** unit. The service needs Python and any selected CLIs on its own PATH.
 
@@ -64,6 +68,40 @@ cp agent-weave.service ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now agent-weave.service
 ```
+
+## Connect Qoder
+
+T3 can run [Qoder through ACP](https://docs.qoder.com/cli/acp) as a local coding agent. You can use this setup independently of the patch. The optional `--qoder` install switch only polls balances.
+
+1. Install [Qoder CLI for China](https://qoder.com.cn/cli) on the machine running the T3 provider. Sign in with your own account. Run these commands from the repository root.
+
+   ```sh
+   qoderclicn login
+   python3 tools/qoder_acp.py --check
+   ```
+
+2. In T3 open **Settings → Providers → Add provider → Show more → Use local command**. Choose the same environment in which the CLI is installed.
+3. Use the absolute executable path printed as `commandPath`. Add each `commandArgs` entry as one argument, in order. For a default profile the only argument is `--acp`. Leave credentials out of the form. Choose **Next**, name the provider **Qoder** and add the instance.
+4. Select Qoder in a test project. A short prompt can verify model access and may use credits. Enable retrieval separately if you want to share project notes.
+
+The [setup helper](tools/qoder_acp.py) prints a configuration example for the form. It never edits T3 settings. With `--check`, it starts the CLI and tests ACP initialization without creating a chat or sending a model prompt. A successful handshake does not verify your subscription. Its output contains local paths. Keep it private.
+
+<details>
+<summary>Other executables, separate profiles and troubleshooting</summary>
+
+- For a different ACP-compatible build, pass `--cli` with its command name or absolute path. For example, run `python3 tools/qoder_acp.py --cli qoder --check` if that is your executable. The default was tested with Qoder CN CLI 1.1.109.
+- To add a second instance with a build supporting `--config-dir`, sign in separately. Use the three printed argument entries individually. The optional balance adapter still reads the default CN profile.
+
+  ```sh
+  profile="$HOME/.qoder-profile-b"
+  mkdir -p -m 700 "$profile"
+  qoderclicn --config-dir "$profile" login
+  python3 tools/qoder_acp.py --config-dir "$profile" --check
+  ```
+
+- Omit `--check` to print the fields without starting the CLI. If initialization times out, verify the executable, sign in under the same operating system user and profile, and check that this build supports ACP. If the agent works but balances are missing, check the separate polling option and service PATH.
+
+</details>
 
 ## Opt-in features
 
@@ -96,6 +134,7 @@ Supported units are `%` (cap 100), `USD` and `credits`. Each meter may include `
 Quit the app. Stop the foreground process or run `systemctl --user disable --now agent-weave.service` if installed. Then run `python3 weave.py uninstall`. The installer keeps the original archive and verifies the installed hash before restoration. It refuses to overwrite a different update. Local memory, settings, user unit and project markers are retained. Keep the same database and marker mode when reinstalling with retained data.
 
 ```sh
+python3 tools/test_qoder_acp.py
 python3 src/test_quota.py
 python3 src/verify.py
 python3 src/bench.py

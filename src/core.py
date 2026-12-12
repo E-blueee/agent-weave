@@ -25,7 +25,16 @@ T3 = (
 )
 P = "orchestration_v2_projection_"
 MARK = ".agent-project-id"
+def default_language():
+    for name in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        value = os.environ.get(name)
+        if value:
+            return "zh-CN" if value.lower().startswith("zh") else "en"
+    return "en"
+
+
 DEFAULT = dict(
+    language=default_language(),
     enabled=True,
     inject=False,
     record=False,
@@ -47,6 +56,10 @@ KINDS = [
     "当前任务",
     "索引",
 ]
+KIND_EN = dict(zip(KINDS, [
+    "Rule", "Preference", "Environment", "Project summary", "Project knowledge",
+    "Decision", "Findings", "Lessons learned", "Current task", "Index",
+]))
 STATES = ["有效", "待确认", "冲突", "禁用", "归档", "回收站"]
 now = lambda: int(time.time())
 uid = lambda: str(uuid.uuid4())

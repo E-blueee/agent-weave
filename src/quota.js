@@ -4,6 +4,7 @@
     document.getElementById("local-agent-usage")
   )
     return;
+  const { t, pick, locale } = awLanguage;
   const el = (tag, cls = "", text = "") => {
     const x = document.createElement(tag);
     x.className = cls;
@@ -45,8 +46,9 @@
   function button(label, fn, cls = "") {
     const b = el("button", cls);
     b.type = "button";
-    b.setAttribute("aria-label", label);
-    b.title = label;
+    b.dataset.label = label;
+    b.setAttribute("aria-label", t(label));
+    b.title = t(label);
     b.onclick = fn;
     return b;
   }
@@ -94,6 +96,21 @@
     el("footer", "", "显示剩余额度，各账户和资源池单独列出。刷新读取本地快照。"),
   );
   document.body.append(dlg);
+  function localize() {
+    dlg.lang = panel.lang = locale();
+    dlg.setAttribute("aria-label", t("Agent 额度详情"));
+    toggle.childNodes[1].textContent = t("Agent 额度");
+    dlg.querySelector("strong").textContent = t("Agent 额度");
+    dlg.querySelector("footer").textContent = t(
+      "显示剩余额度，各账户和资源池单独列出。刷新读取本地快照。",
+    );
+    refresh.lastChild.textContent = t(busy ? "读取中" : "刷新");
+    for (const b of [toggle, details, refresh, close]) {
+      b.title = t(b.dataset.label);
+      b.setAttribute("aria-label", b.title);
+    }
+    paint();
+  }
   function expand(on, save = true) {
     list.hidden = !on;
     toggle.setAttribute("aria-expanded", String(on));
@@ -112,7 +129,7 @@
     failed = false,
     busy = false,
     lastRead = 0;
-  const number = (n) => n.toLocaleString("zh-CN", { maximumFractionDigits: 3 });
+  const number = (n) => n.toLocaleString(locale(), { maximumFractionDigits: 3 });
   function amount(m, n, full = false) {
     if (m.unit === "USD")
       return (
@@ -142,8 +159,8 @@
     if (Number.isNaN(d.valueOf())) return "";
     const now = new Date();
     return (
-      (d.toDateString() === now.toDateString() ? "" : d.toLocaleDateString("zh-CN") + " ") +
-      d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false })
+      (d.toDateString() === now.toDateString() ? "" : d.toLocaleDateString(locale()) + " ") +
+      d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hour12: false })
     );
   }
   function track(m) {
@@ -163,19 +180,22 @@
         )
       : [];
     const time = row.at ? date(row.at) : "";
-    const stamp = (stale ? "旧数据 · " : "") + time;
+    const stamp = (stale ? pick("旧数据 · ", "Stale · ") : "") + time;
     const mark = span("q-mark", brand),
       label = span("q-label", name);
+    const summary = metrics.length
+      ? metrics.map((m) => t(poolName(m)) + " " + amount(m, m.left)).join(" · ")
+      : t(row.value || "暂不可用");
     const item = wide
       ? el("section", "q-box" + (focus === name ? " selected" : ""))
-      : button(name + "  " + row.value, () => open(name), "q-row");
+      : button(name + "  " + summary, () => open(name), "q-row");
     item.dataset.brand = brand;
     item.title =
       name +
       " · " +
-      row.value +
-      (time ? " · 查询于 " + time : "") +
-      (stale ? " · 非最新数据" : "");
+      summary +
+      (time ? pick(" · 查询于 ", " · Updated ") + time : "") +
+      (stale ? pick(" · 非最新数据", " · Stale") : "");
     const values = el("div", "q-right q-balance");
     if (wide)
       item.append(
@@ -185,24 +205,20 @@
           el("strong", "", name),
           span(
             "q-right q-time" + (stale ? " old" : ""),
-            time ? stamp : stale ? "暂不可用" : "查询中",
+            time ? stamp : stale ? t("暂不可用") : t("查询中"),
           ),
         ),
       );
     else item.append(mark, label, values);
-    if (stale && !wide && time) values.append(span("q-dim", "旧"));
+    if (stale && !wide && time) values.append(span("q-dim", t("旧")));
     if (!metrics.length) {
-      const unavailable = el(
-        wide ? "div" : "span",
-        wide ? "q-unknown" : "q-dim",
-        row.value || "暂不可用",
-      );
+      const unavailable = el(wide ? "div" : "span", wide ? "q-unknown" : "q-dim", summary);
       (wide ? item : values).append(unavailable);
       if (wide && String(row.value).startsWith("已用"))
-        item.append(el("div", "q-reset", "未返回预算上限"));
+        item.append(el("div", "q-reset", t("未返回预算上限")));
     }
     for (const m of metrics) {
-      const unit = m.unit === "credits" ? " 积分" : "";
+      const unit = m.unit === "credits" ? pick(" 积分", " credits") : "";
       const chunk = el(wide ? "div" : "span", wide ? "q-pool" : "q-mini");
       chunk.dataset.level = level(m, stale);
       const n = el("b", "q-val", amount(m, m.left, wide));
@@ -213,17 +229,24 @@
           span("q-dim", m.unit === "%" ? "" : " / " + amount(m, m.cap) + unit),
         );
         chunk.append(
-          add(el("div", "q-line"), span("q-dim", poolName(m) + "剩余"), remaining),
+          add(
+            el("div", "q-line"),
+            span("q-dim", t(poolName(m)) + pick("剩余", " remaining")),
+            remaining,
+          ),
           track(m),
         );
         const reset = m.reset && date(m.reset);
-        if (reset) chunk.append(el("div", "q-reset", reset + " 重置"));
+        if (reset) chunk.append(el("div", "q-reset", pick(reset + " 重置", "Resets " + reset)));
       } else {
         if (metrics.length === 1) chunk.append(track(m));
         chunk.append(
           span(
             "q-dim",
-            m.unit === "USD" ? (m.name.endsWith("日") ? "日余" : "余") : m.name + "余",
+            pick(
+              m.unit === "USD" ? (m.name.endsWith("日") ? "日余" : "余") : m.name + "余",
+              m.unit === "USD" ? "Left" : t(m.name),
+            ),
           ),
           n,
         );
@@ -235,7 +258,7 @@
   function paint() {
     const msg = failed ? (rows.length ? "服务离线，显示上次数据" : "额度服务暂不可用") : "";
     for (const x of [offline, notice]) {
-      x.textContent = msg;
+      x.textContent = t(msg);
       x.hidden = !msg;
     }
     const prev = list.scrollTop,
@@ -255,7 +278,7 @@
     if (busy) return;
     busy = true;
     refresh.disabled = true;
-    refresh.lastChild.textContent = "读取中";
+    refresh.lastChild.textContent = t("读取中");
     try {
       const next = await window.localProjectMemory({ op: "quota" });
       if (
@@ -272,7 +295,7 @@
     } finally {
       busy = false;
       refresh.disabled = false;
-      refresh.lastChild.textContent = "刷新";
+      refresh.lastChild.textContent = t("刷新");
       paint();
     }
   }
@@ -291,6 +314,8 @@
     if (memory) memory.after(panel);
     else footer.prepend(panel);
   }
+  window.addEventListener("aw-language-change", localize);
+  localize();
   mount();
   update();
   setInterval(mount, 1500);

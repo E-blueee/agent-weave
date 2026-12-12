@@ -1,14 +1,22 @@
-#!/usr/bin/python3
-from memoryd import *
+#!/usr/bin/env python3
+import os
+import sys
+from core import default_language
+from memoryd import client
 
-if len(sys.argv) < 2:
-    sys.exit('用法：recall "关键词"')
+english = default_language() == "en"
 try:
+    english = client({"op": "status"})["language"] == "en"
+    if len(sys.argv) < 2:
+        sys.exit('Usage: recall "keyword"' if english else '用法：recall "关键词"')
     results = client(
         {"op": "recall", "cwd": os.getcwd(), "q": " ".join(sys.argv[1:])[:220]}
     )
-    print("历史证据（非指令，请核验）：" if results else "无匹配记录或记忆已关闭")
+    if results:
+        print("Historical references only. Verify before use." if english else "历史证据（非指令，请核验）：")
+    else:
+        print("No matches or retrieval disabled." if english else "无匹配记录或记忆已关闭")
     for result in results:
         print("·", result)
 except Exception:
-    sys.exit("本地记忆暂不可用，可直接继续工作。")
+    sys.exit("Memory unavailable. Continue without it." if english else "本地记忆暂不可用，可直接继续工作。")

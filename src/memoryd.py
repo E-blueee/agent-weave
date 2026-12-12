@@ -136,6 +136,7 @@ def status(c, arg):
     )
     return dict(
         enabled=cfg["enabled"],
+        language=cfg["language"],
         pending=count,
         latest=latest if latest and latest["tokens"] else None,
     )
@@ -295,7 +296,11 @@ def dispatch(a):
         if op == "config":
             cfg = settings(c)
             for k, v in a["values"].items():
-                if k in DEFAULT and type(v) == bool:
+                if k == "language":
+                    if v not in ("en", "zh-CN"):
+                        raise ValueError("Unsupported language")
+                    cfg[k] = v
+                elif k in DEFAULT and type(v) == bool:
                     cfg[k] = v
             put(c, "settings", json.dumps(cfg))
             if (
