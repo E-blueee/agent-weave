@@ -4,6 +4,27 @@
 
 Keep project decisions available when switching coding agents. Agent Weave adds a memory panel, quota cards and draggable project groups to one specific build of [T3 Code](https://github.com/pingdotgg/t3code). It is an independent, unofficial patch. The desktop application and its assets are not distributed here. The panel and most record-detection rules use Simplified Chinese.
 
+## See the patch in action
+
+These examples use fictional projects and simulated balances. Recording and retrieval have been enabled for the demo.
+
+**Project memory.** In Atlas Docs, a pinned formatting rule and the current task are active. The PDF export decision is still waiting for review.
+
+![Atlas Docs selected in the memory panel, with version numbers, delivery counts and one pending decision](docs/images/project-memory.png)
+
+<details>
+<summary>Preview the context a new agent would receive</summary>
+
+The question asks what to test next for Markdown export. The local preview selects two notes, including the unfinished test for duplicate headings. The pending PDF decision stays out. Previewing does not call a model.
+
+![Dark mode preview showing the formatting rule and current task, estimated at 261 tokens](docs/images/context-preview.png)
+
+</details>
+
+**Project order and quotas.** The blue line shows where Paper Trail will land when you release it. Open a quota card to see the available balances and reset times. Demo API and Atlas illustrate custom JSON sources.
+
+![Sidebar with Paper Trail being dragged above Orbit UI, alongside expanded quota cards for four example sources](docs/images/sidebar-quotas.png)
+
 | Feature | How to try it |
 | --- | --- |
 | Project memory | Open **记忆管理**, choose a project and add a note. Review revisions, inspect delivery history and preview a prompt. |
