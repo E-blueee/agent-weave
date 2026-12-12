@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.asar*
+*.sqlite*
+*.db*
+*.log
+*.env*
+.env
+.agent-project-id
+.venv/
+dist/
+build/
+node_modules/
+*.zip
+*.tar.gz
+*.AppImage
+.ruff_cache/

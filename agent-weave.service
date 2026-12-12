@@ -1,0 +1,12 @@
+[Unit]
+Description=Agent Weave local memory and quota service
+[Service]
+Type=simple
+WorkingDirectory=%h/.agent-weave/service
+ExecStart=/usr/bin/env python3 %h/.agent-weave/service/memoryd.py
+UMask=0077
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+[Install]
+WantedBy=default.target
