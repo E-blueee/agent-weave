@@ -2,6 +2,7 @@
 
 import sys, json, hashlib, subprocess, struct, shutil, os
 from pathlib import Path
+from workspace import workspace
 
 ORIGINAL = "88ccd374d1c2edd27ff44a2f123f86e6095775698c90b9fb4b09e56422b1b8ef"
 
@@ -68,12 +69,15 @@ def patch():
         out[p] = read(p) + extra
     p = "apps/server/dist/client/assets/main-BhaM5q58.js"
     row = b'"data-sidebar-row":c,"aria-expanded":h,onClick:g,onContextMenu:_'
-    assert read(p).count(row) == 1
+    out.update(workspace(read))
+    assert out[p].count(row) == 1
     hooks = b',"data-project-keys":JSON.stringify(i.memberProjects.map(c1)),"data-memory-projects":JSON.stringify(i.memberProjects.map(m=>m.id)),onPointerDown:awStartProjectDrag'
     out[p] = (
-        read(p).replace(row, row + hooks)
+        out[p].replace(row, row + hooks)
         + source("project-drag.js")
         + source("locale.js")
+        + b"\nwindow.awWorkspaceLanguage = awLanguage.locale;\n"
+        + source("picker.js")
         + renderer()
         + quota_renderer()
     )

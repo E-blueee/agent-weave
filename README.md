@@ -14,6 +14,15 @@ This unofficial patch also adds quota cards and draggable project groups. It sup
 
 [Connect Qoder](#connect-qoder) · [Install the patch](#try-it-safely) · [Privacy](#privacy-and-scope)
 
+## Work across projects and devices
+
+- **Workspace archive** hides a project and its threads together. Use its context menu to archive and the sidebar archive to restore. This changes the native project archive flag. Check the confirmation when a group spans environments. Uninstalling the patch does not undo the flag.
+- **Device filter** groups projects by their registered environment. Select a device name or return to All.
+- **Device files** in the composer previews a file from a directly connected, readable project. Select a passage or add a copy as an attachment. Review your draft before sending. Agent links alone do not provide file access. The picker filters common credential paths but cannot detect secrets inside ordinary files. Text previews are limited to 4 MiB, other previews to 24 MiB, and quotes to 24,000 UTF-16 units.
+- **Markdown** opens in reading view. Double-click a paragraph to edit, append a paragraph, or switch to source. Paragraph edits check for external changes before saving. Source mode uses the native autosave flow.
+
+These controls use the patch language. Reopen the panel or reload the client if an existing view retains its previous labels. The offline tests use synthetic projects. Live pairing across two machines still needs verification.
+
 ## See the patch in action
 
 These examples use fictional projects and simulated balances. Recording and retrieval have been enabled for the demo.
@@ -143,6 +152,7 @@ Quit the app. Stop the foreground process or run `systemctl --user disable --now
 python3 tools/test_qoder_acp.py
 python3 src/test_quota.py
 python3 src/verify.py
+node tools/test_workspace.cjs
 python3 src/bench.py
 python3 test_install.py "$APP"
 ```
