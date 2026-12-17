@@ -1,0 +1,68 @@
+# Setup guide
+
+[Back to the README](../README.md) · [中文版](setup.zh-CN.md)
+
+[Installation notes](#installation-notes) · [Memory](#memory-and-history) · [Qoder](#qoder-and-balances) · [Chat and devices](#chat-reviews-and-devices) · [Remote experiments](#remote-experiments) · [Checks](#checks)
+
+## Installation notes
+
+The installer downloads the pinned release and verifies hashes before patching. For a first install from local media use `./install.sh install --artifact /path/to/T3-Code-x86_64.AppImage` or `.\install.ps1 -Action install -Artifact C:\Downloads\T3-Code-0.1.15-x64.exe`. Stop on a hash mismatch. Each retained build needs additional disk space.
+
+The new launcher uses `~/.agent-weave-desktop/t3` for T3 data. Sign in locally and try an empty project first. The previous [Linux in-place installer](../weave.py) is kept for existing users. Follow the [original instructions](https://github.com/E-blueee/agent-weave/blob/66698eed0c0806d617758255ad68bd73dcac5cc4/README.md) for that installation and its removal. The new build does not migrate its database or require its systemd unit.
+
+## Memory and history
+
+Start with one rule under **Memory**. Recording, automatic injection, cross-project retrieval and CLI polling are off by default. Choose what to enable in settings. The desktop starts the local worker over standard input and output. It does not require a listening port.
+
+Merge optional keys into `~/.agent-weave-desktop/memory/options.json` and restart when idle. On eligible Linux projects, `"markers": true` allows writing a hidden project ID. With recording and markers on, `"documents": true` permits indexing selected Markdown files. Windows uses path mapping.
+
+From a recognized project root, invoke the helpers in the selected build’s `resources/weave/services` directory by absolute path. Use Python 3 with `-B -X utf8`. Run `history.py list`, then `history.py read ID --start 1 --limit 8` or `history.py search ID "keyword"`. Use `project_chat.py list` for explicitly saved web conversations. These read commands do not call a model.
+
+## Qoder and balances
+
+Install [Qoder CLI](https://qoder.com.cn/cli) on the computer running the provider. Sign in there. From this checkout run the following commands, using `python` if needed on Windows.
+
+~~~sh
+qoderclicn login
+python3 tools/qoder_acp.py --check
+~~~
+
+Open **Settings → Providers → Add provider → Show more → Use local command**. Use the printed absolute `commandPath`. Enter each `commandArgs` item separately, in order. The default is `--acp`. For another executable pass `--cli`. A separate profile uses `--config-dir` with an existing directory. The [helper](../tools/qoder_acp.py) only tests initialization. It does not verify model access, create a chat or edit T3 settings. Keep its output private.
+
+Enable only the sources you use. Example settings for two separately authenticated Qoder profiles follow.
+
+~~~json
+{"codex":true,"qoder":true,"qoderProfiles":["A","B"]}
+~~~
+
+Place the local profiles under `~/.agent-weave-desktop/qoder/A` and `B` or set `T3_QODER_PROFILES` to their parent. Install `pexpect` for Linux or `pywinpty` for Windows in the launcher’s Python environment. Linux also supports a single default CLI account. Optional `"claude": true` checks login status only. For a trusted compatible budget API, use `"budgets":[{"label":"Budget A","base":"https://example.org","keyEnv":"TP_QUOTA_A"}]`. Replace the placeholder endpoint. Keep the actual key in a dedicated local environment variable, outside the repository. Other processes launched from the same environment may inherit it.
+
+## Chat, reviews and devices
+
+- Project Chat uses a separate sandboxed web session. You may need to sign in again. Authentication, page layout and lazy loading can limit access to earlier turns. Only text loaded in a confirmed conversation can be saved.
+- Independent review requires `websocket-client` and a working local T3 CLI in the T3 home’s `bin` directory. Review, synthesis, side chats, goal rounds, document requests and some compaction operations can consume credits.
+- Set up [T3 remote access](https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md) separately. Keep the project host online. Review permissions on both ends. The patch does not synchronize databases or share credentials.
+
+## Remote experiments
+
+Create `~/.agent-weave-desktop/monitor/remote.json` only if needed. Set a trusted OpenSSH alias and directories you are authorized to inspect. The examples are placeholders.
+
+~~~json
+{"host":"training-alias","roots":["/srv/example/runs/"]}
+~~~
+
+Verify the host key and noninteractive SSH access separately. The remote Linux host needs Python 3. While the worker runs, it sends a read-only Python probe over SSH, reads resource and process information and retrieves selected log fragments. Samples are cached locally. Separate the previous cache before switching hosts. Linux users can opt into desktop alerts with `T3_LIVE_ALERTS=yes` and `notify-send`.
+
+## Checks
+
+~~~sh
+python3 -B tools/test_gallery.py
+python3 -B tools/test_qoder_acp.py
+python3 -B -X utf8 test_portable.py
+python3 -B -X utf8 test_parity.py
+python3 -B -X utf8 test_build.py /path/to/extracted-official-app
+~~~
+
+The last test needs an original extracted app folder. The parity test optionally accepts an extracted Linux folder to compare both adapters against one fixture. Offline checks do not establish live pairing, real balances or web sign-in.
+
+Capture screenshots in an isolated demo profile with fictional data. Review all visible text and file metadata before publishing. Run `python3 -B tools/test_gallery.py` to check links, language pairs and PNG chunks.

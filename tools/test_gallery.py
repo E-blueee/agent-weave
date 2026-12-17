@@ -38,16 +38,35 @@ class Gallery(unittest.TestCase):
             self.assertEqual(chunks[0], b"IHDR")
             self.assertIn(b"IDAT", chunks)
 
-    def guide(self, filename, language):
-        text = (ROOT / filename).read_text(encoding="utf-8")
+    def check_links(self, file):
+        text = file.read_text(encoding="utf-8")
         for link in re.findall(r"\]\(([^)]+)\)", text):
-            if not link.startswith(("https://", "#")):
-                self.assertTrue((ROOT / link).exists(), link)
-        titles = re.findall(r"^(?:<summary>(.+)</summary>|\*\*(.+)\*\*)$", text, re.M)
+            if link.startswith("https://"):
+                continue
+            target, _, anchor = link.partition("#")
+            dest = file.parent / target if target else file
+            self.assertTrue(dest.exists(), link)
+            if anchor:
+                headings = re.findall(r"^## (.+)$", dest.read_text(encoding="utf-8"), re.M)
+                ids = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+                self.assertIn(anchor, ids, link)
+        return text
+
+    def guide(self, filename, language):
+        text = self.check_links(ROOT / filename)
         images = IMAGE.findall(text)
-        self.assertEqual(images[0][1], f"docs/images/{language}/ui.png")
-        self.assertEqual([a or b for a, b in titles], [alt for alt, _ in images[1:]])
-        self.assertEqual(text.count("<details>"), text.count("</details>"))
+        # The overview, handoff preview and two examples are visible on first load.
+        folded = re.compile(r"<details>.*?</details>", re.S)
+        visible = IMAGE.findall(folded.sub("", text))
+        self.assertEqual([Path(link).stem for _, link in visible],
+                         ["ui", "preview", "annotate-slides", "compare"])
+        self.assertEqual(text.count("<details>"), len(folded.findall(text)))
+        self.assertEqual(text.count("</details>"), text.count("<summary>"))
+        groups = [part for part in folded.findall(text) if IMAGE.search(part)]
+        self.assertEqual(len(groups), 6)
+        for part in groups:
+            titles = re.findall(r"^\*\*(.+)\*\*$", part, re.M)
+            self.assertEqual(titles, [alt for alt, _ in IMAGE.findall(part)])
         names = []
         for _, link in images:
             path = Path(link)
@@ -55,7 +74,7 @@ class Gallery(unittest.TestCase):
             with self.subTest(link=link):
                 self.check_png(ROOT / path)
             names.append(path.name)
-        self.assertGreaterEqual(len(titles), 36)
+        self.assertGreaterEqual(len(names), 37)
         self.assertEqual(len(names), len(set(names)))
         directory = ROOT / "docs/images" / language
         self.assertEqual(set(names), {p.name for p in directory.glob("*.png")})
@@ -63,6 +82,10 @@ class Gallery(unittest.TestCase):
 
     def test_guides(self):
         self.assertEqual(self.guide("README.md", "en"), self.guide("README.zh-CN.md", "zh-CN"))
+
+    def test_setup_links(self):
+        for name in ("setup.md", "setup.zh-CN.md"):
+            self.check_links(ROOT / "docs" / name)
 
 
 if __name__ == "__main__":
