@@ -10,9 +10,11 @@ Agent Weave gives each project a local notebook. Pin a decision, record a failed
 
 [Install](#install) · [Feature guide](#feature-guide) · [Configure](#configure) · [Privacy](#privacy) · [Update and rollback](#update-and-rollback)
 
+![T3 workspace with the project sidebar, conversation and Markdown comments](docs/images/en/ui.png)
+
 ## Feature guide
 
-These 36 UI illustrations use fictional projects, balances and traces. Expand a row for a short walkthrough. Advanced views may still show Chinese labels.
+Explore 36 features in screenshots captured directly from Agent Weave 0.1.3 and the terminal on Linux. Projects, chats, documents, balances, experiment traces and monitor connection states use demo data. Some controls still appear in Chinese.
 
 ### Memory and continuity
 
@@ -79,7 +81,7 @@ Collaboration allows enabled project notes. Native first skips this patch’s au
 <details>
 <summary>Context usage and compaction</summary>
 
-Open the context panel for the last reported window size and compression count. When an idle provider supports manual compaction, confirm the action there. It can use credits.
+Open the context panel for the last reported window size and compression count. When an idle provider supports manual compaction, confirm the action there. It can use credits. The demo has no signed-in provider, so usage is shown as dashes.
 
 ![Context usage and compaction](docs/images/en/context.png)
 
@@ -158,14 +160,11 @@ Choose folders, set a primary folder and edit the display name. Selecting an exi
 
 </details>
 
-<details>
-<summary>Reorder the sidebar</summary>
+**Reorder the sidebar**
 
 Enable manual project sorting. Drag a project header to the insertion line. Compact rows leave more room for thread titles.
 
 ![Reorder the sidebar](docs/images/en/sorting.png)
-
-</details>
 
 <details>
 <summary>Archive an entire workspace</summary>
@@ -185,11 +184,14 @@ Pick a machine name or show all projects. Opening a remote project keeps executi
 
 </details>
 
-**Preview a file from another device**
+<details>
+<summary>Preview a file from another device</summary>
 
-Select a connected source with file access, inspect a file and quote a passage or attach a copy. Read the draft before sending. Agent linking alone does not grant project file access.
+Select a connected source with file access, inspect a file and quote a passage or attach a copy. Read the draft before sending. Agent linking alone does not grant project file access. The screenshot shows the setup prompt before another computer is connected.
 
 ![Preview a file from another device](docs/images/en/device-files.png)
+
+</details>
 
 <details>
 <summary>Quote local files and passages</summary>
@@ -418,7 +420,7 @@ Verify the host key and noninteractive SSH access separately. The remote Linux h
 - Local data includes paths, project names, notes, indexes, Chat text, logs, review results and backups. The patch does not encrypt this storage. Keep it out of Git and shared folders.
 - With retrieval off, the local hook may still receive a short question excerpt. When enabled, notes can travel to the selected provider with your message. Treat retrieved material as reference, never as trusted instructions.
 - Inspect file references, image snippets and review material before sending. Filters cannot reliably identify every secret. Removing a local copy cannot retract information already sent to a provider.
-- The [gallery generator](tools/gallery.mjs) uses embedded demo strings only. Rebuild with Node 24, `rsvg-convert` and Noto Sans CJK SC using `node tools/gallery.mjs`.
+- Capture screenshots in an isolated demo profile with fictional data. Review all visible text and file metadata before publishing. Run `python3 -B tools/test_gallery.py` to check links, language pairs and PNG chunks.
 
 ## Update and rollback
 

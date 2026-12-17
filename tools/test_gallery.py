@@ -1,4 +1,4 @@
-"""Offline checks for paired feature illustrations, local references and PNG metadata."""
+"""Offline checks for paired desktop screenshots, local references and PNG metadata."""
 
 import re
 import struct
@@ -18,13 +18,20 @@ class Gallery(unittest.TestCase):
             while True:
                 size, kind = struct.unpack(">I4s", stream.read(8))
                 # Exclude text, EXIF, custom profiles and unknown chunks.
-                self.assertIn(kind, (b"IHDR", b"bKGD", b"gAMA", b"sRGB", b"pHYs", b"IDAT", b"IEND"))
+                self.assertIn(kind, (b"IHDR", b"sBIT", b"IDAT", b"IEND"))
                 data = stream.read(size)
                 self.assertEqual(len(data), size)
                 self.assertEqual(stream.read(4), struct.pack(">I", zlib.crc32(kind + data)))
                 chunks.append(kind)
                 if kind == b"IHDR":
-                    self.assertEqual(struct.unpack(">II", data[:8]), (1080, 430))
+                    width, height = struct.unpack(">II", data[:8])
+                    self.assertTrue(200 <= width <= 4096 and 60 <= height <= 3200)
+                    if path.name == "ui.png":
+                        self.assertGreaterEqual(width, 1200)
+                        self.assertGreaterEqual(height, 720)
+                if kind == b"sBIT":
+                    # The terminal capture uses 8 significant bits per RGB channel.
+                    self.assertEqual(data, b"\x08\x08\x08")
                 if kind == b"IEND":
                     self.assertFalse(stream.read(1))
                     break
@@ -38,7 +45,9 @@ class Gallery(unittest.TestCase):
                 self.assertTrue((ROOT / link).exists(), link)
         titles = re.findall(r"^(?:<summary>(.+)</summary>|\*\*(.+)\*\*)$", text, re.M)
         images = IMAGE.findall(text)
-        self.assertEqual([a or b for a, b in titles], [alt for alt, _ in images])
+        self.assertEqual(images[0][1], f"docs/images/{language}/ui.png")
+        self.assertEqual([a or b for a, b in titles], [alt for alt, _ in images[1:]])
+        self.assertEqual(text.count("<details>"), text.count("</details>"))
         names = []
         for _, link in images:
             path = Path(link)
@@ -46,8 +55,10 @@ class Gallery(unittest.TestCase):
             with self.subTest(link=link):
                 self.check_png(ROOT / path)
             names.append(path.name)
-        self.assertGreaterEqual(len(names), 36)
+        self.assertGreaterEqual(len(titles), 36)
         self.assertEqual(len(names), len(set(names)))
+        directory = ROOT / "docs/images" / language
+        self.assertEqual(set(names), {p.name for p in directory.glob("*.png")})
         return names
 
     def test_guides(self):
