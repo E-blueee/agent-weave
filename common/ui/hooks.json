@@ -1,0 +1,380 @@
+{
+  "ChatMarkdown-DeMNfQ00.js": {
+    "sha256": "98e0ff3f5ba88400336d9f5d1ba0bfba19fd49d64e4d970ce25e213dcd8f4595",
+    "edits": [
+      [
+        365619,
+        365619,
+        "span:T3FormulaSpan,"
+      ],
+      [
+        378814,
+        378814,
+        "if(e.tagName==='span'&&e.properties?.dataMarkdownMath)return true;"
+      ],
+      [
+        383793,
+        383793,
+        {
+          "src": "ChatMarkdown-2.js"
+        }
+      ]
+    ]
+  },
+  "FilePreviewPanel-xjqr0wvm.js": {
+    "sha256": "f4761bcf804555fd1e5701d2b9685fb3774c5c1396c47dc922dc523fae0912a2",
+    "edits": [
+      [
+        56799,
+        56799,
+        "flushMarkdown(e){const a=t.get(Ji(e));if(a&&a.leases>0&&a.coordinator.unconfirmedContents!==null)a.coordinator.flush()},"
+      ],
+      [
+        79787,
+        79787,
+        {
+          "reader": true
+        }
+      ],
+      [
+        80629,
+        80630,
+        "X.createElement(TmReader,{source:a,chunks:h.chunks,target:d,readonly:c,children:g,key:JSON.stringify([n,r,i,o.threadId]),onChange:(next,before)=>{\n   if(c||!pCanWriteMd(n)||yn(n,r,i)||(bn(n,r,i)?.contents??a)!==before)throw Error('内容或权限有变化，未写入。');\n   dn(n,r,i,next);Zi(d,next);Yi.flushMarkdown(d)\n }})"
+      ],
+      [
+        84400,
+        84409,
+        "useTmReading(JSON.stringify([r,i,d.threadId,F])"
+      ],
+      [
+        84897,
+        84899,
+        "(bn||b===1)"
+      ],
+      [
+        90017,
+        90017,
+        "||En===\"markdown\""
+      ],
+      [
+        90875,
+        90875,
+        "En==='markdown'?X.createElement(TmSwitch,{reading:ar,readonly:W||!ot||G.data?.truncated||G.data?.readOnly,change:on=>{or(on);nn(on&&F!==null?{path:F,requestId:x}:null)}}):"
+      ],
+      [
+        98186,
+        98329,
+        "=(0,$.jsxs)(`div`,{className:Mr+\" relative\",'data-rx-file':Z,'data-rx-thread':d?.threadId,ref:n=>{if(n)n.__rxSource=G.data?.contents},onKeyDownCapture:dn&&!Sn&&An?ev=>{if((ev.ctrlKey||ev.metaKey)&&!ev.altKey&&!ev.shiftKey&&ev.key.toLowerCase()==='s'){ev.preventDefault();ev.stopPropagation();Yi.flushMarkdown({environmentId:r,cwd:i,relativePath:F})}}:undefined,children:[Nr,Z&&!l&&d&&(/\\.(pptx|docx)$/i.test(Z)||(Sn&&/\\.(md|mdx|markdown|mdown|mkd)$/i.test(Z)))?X.createElement(T3DocBar,{key:JSON.stringify([d.environmentId,d.threadId,Z]),path:Z,thread:d,source:Sn?G.data?.contents:undefined,reload:()=>{Qe||Xe||Ge||G.refresh(),ct(Ka)}}):null,Pr]})"
+      ],
+      [
+        105598,
+        105651,
+        {
+          "src": "FilePreviewPanel-8.js"
+        }
+      ]
+    ]
+  },
+  "OpenXmlOfficeViewer-ai5rQFji.js": {
+    "sha256": "205cb65c97370fe0a8b66e868efc6b7280fa7ad4847c982cafb0082abf063ace",
+    "edits": [
+      [
+        5481,
+        5481,
+        "\"data-tdr-office\":\"\",ref:node=>{if(node)node.tdrReviewBytes=A.bytes},"
+      ]
+    ]
+  },
+  "ReadOnlyThreadTimeline-CiBrpDmJ.js": {
+    "sha256": "a5bc594632d396c5b0968f7481353968654ed59d4e3e8fadd3f41afe1be4f32f",
+    "edits": [
+      [
+        79220,
+        79220,
+        "Z.Fragment,{children:[(0,Z.jsxs)(bn,{type:'button',size:'sm',variant:'ghost',disabled:g,title:'引用选文，在独立小窗里继续聊',onClick:()=>{if(g)return;a(s.citation,{floating:true,rect:s.placement.selection});window.getSelection()?.removeAllRanges();v()},children:[(0,Z.jsx)('svg',{width:15,height:15,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,'aria-hidden':true,children:(0,Z.jsx)('path',{d:'M4 4h16v16H4zM4 9h16M8 14h8m-8 3h5'})}),'小窗追问']}),(0,Z.jsxs)("
+      ],
+      [
+        79391,
+        79391,
+        "]})"
+      ],
+      [
+        238576,
+        238576,
+        "n.environmentId&&n.sourceEnvironmentId&&n.environmentId!==n.sourceEnvironmentId&&window.T3CurrentMachine?(0,Z.jsxs)(\"span\",{className:\"flex min-w-0 items-center\",children:[l,(0,Z.jsx)(window.T3CurrentMachine,{id:n.environmentId,mode:\"source\"})]}):"
+      ],
+      [
+        323059,
+        323061,
+        "tdrParsed=tdrParse(U),tdrMedia"
+      ],
+      [
+        324975,
+        324975,
+        "we=tdrParsed?null:tdrMedia,"
+      ],
+      [
+        330887,
+        330891,
+        "TdrUserMessage,{media:tdrMedia,review:tdrParsed,"
+      ],
+      [
+        465464,
+        465464,
+        "(0,$.useLayoutEffect)(()=>window.rxApp?.register(W,(row,load)=>{\n     const i=Yn.findIndex(x=>x.kind==='message'&&x.message.id===row.id)\n     if(i>=0&&M.current){M.current.scrollToIndex({index:i,animated:false,viewOffset:42});return true}\n     if(load&&Re&&!Re.loading){Re.onLoadEarlier(row.id,row.sourceRun??row.run);return 'loading'}\n     return false\n    }),[W,Yn,M,Re]);"
+      ],
+      [
+        520687,
+        520687,
+        {
+          "src": "ReadOnlyThreadTimeline-7.js"
+        }
+      ]
+    ]
+  },
+  "ThreadRouteView-D9vnULoe.js": {
+    "sha256": "e361c39fced426d3d864608f0db56d8848244ce71eaa7bf61353b36940e186b7",
+    "edits": [
+      [
+        102439,
+        102439,
+        ";return f._tag!==`Failure`"
+      ],
+      [
+        134417,
+        134417,
+        "if(fe?.tdr){\n  const error=tdrValidate(fe.tdr,l,b,L.isEditing,k.current,Dt.getState().getComposerDraft(A),i.current!==r||!g||!f||pe||tt.current.length>0||V||H||Qe.current||j.current||R_(Ps(A)));\n  if(error){fe.tdr.error=error;return}\n }"
+      ],
+      [
+        135893,
+        135893,
+        "||fe?.tdr"
+      ],
+      [
+        143483,
+        143483,
+        "fe?.tdr&&(nn||Qt||lt!==null||!Ye())){fe.tdr.error=\"请等待当前任务结束并返回原对话\";return}if("
+      ],
+      [
+        145321,
+        145321,
+        "||fe?.tdr&&(!Ye()||tt.current.length||tdrOccupied(k.current?.getSendContext()))"
+      ],
+      [
+        150334,
+        150334,
+        "fe?.tdr&&tdrAccepted(fe.tdr,on),"
+      ],
+      [
+        152267,
+        152267,
+        " if(!fe?.tdr)"
+      ],
+      [
+        185367,
+        185367,
+        "e.quick?null:"
+      ],
+      [
+        493309,
+        493309,
+        "localGoalRef=Z.useRef(null),"
+      ],
+      [
+        529166,
+        529166,
+        "localGoalRef.current&&!Rt&&!$c&&!Ut&&Du&&Eu===null){\n const goalTyped=/^\\/goal(?:\\s+([\\s\\S]*))?$/i.exec(Ce.current.trim());\n if(goalTyped&&(ri!=='codex'||localGoalRef.current.rounds||!goalTyped[1]||goalTyped[1].trim().toLowerCase()==='edit')){\n  e?.preventDefault();\n  if(localGoalRef.current.command((goalTyped[1]||'').trim())){Ce.current='';Cr(s,'')}\n  return false\n }\n}if("
+      ],
+      [
+        539393,
+        539402,
+        {
+          "src": "ThreadRouteView-10.js"
+        }
+      ],
+      [
+        559157,
+        559157,
+        "submitDocReview(thread,path,text,file){return tdrSubmit(this,Me,thread,path,text,file)},"
+      ],
+      [
+        580985,
+        581837,
+        {
+          "src": "ThreadRouteView-12.js"
+        }
+      ],
+      [
+        608284,
+        608285,
+        "7"
+      ],
+      [
+        616419,
+        616419,
+        "84]!==r||n[85]!==i||n[86]!==s||n["
+      ],
+      [
+        616537,
+        616540,
+        ",r&&window.T3CurrentMachine?Z.createElement(window.T3CurrentMachine,{id:r,mode:\"head\"}):null,s?Z.createElement(RxTools,{tid:i,header:true}):null]}),n[84]=r,n[85]=i,n[86]=s"
+      ],
+      [
+        618341,
+        618341,
+        ",quickReady"
+      ],
+      [
+        619901,
+        619901,
+        "quickReady?quickReady(g):"
+      ],
+      [
+        620170,
+        620170,
+        "quickStart=Y((message,quickReady)=>h({message,quickReady})),"
+      ],
+      [
+        620407,
+        620407,
+        ",openQuick:quickStart"
+      ],
+      [
+        871147,
+        871147,
+        "quickControl=Z.useRef(null),"
+      ],
+      [
+        901554,
+        901554,
+        "return e._tag!==`Failure`"
+      ],
+      [
+        921065,
+        921068,
+        "(e,quick)=>quick?.floating?quickControl.current?.show({text:e.text,messageId:e.messageId,rect:quick.rect}):"
+      ],
+      [
+        922833,
+        922833,
+        "tdrWatch(la,vc,K?.messages);"
+      ],
+      [
+        924965,
+        924965,
+        "Z.useLayoutEffect(()=>{if(!_&&Zr?.id&&window.rxApp)return window.rxApp.bind({\n    tid:Zr.id,env:a,key:fu,ctx:xl,open:Bh,fork:y?S_:null,compact:X_,busy:sg||!y,compactable:!!mc?.slashCommands?.some(v=>v.name==='compact'),providers:sc,model:hc?.model||hc,selection:Zr.modelSelection\n   })});"
+      ],
+      [
+        928667,
+        928667,
+        "Xd&&fc===`codex`&&kr===null?null:"
+      ],
+      [
+        937208,
+        937214,
+        ""
+      ],
+      [
+        937479,
+        937479,
+        "onGoalCommand:Hh,goalWorking:bl,goalData:K,"
+      ],
+      [
+        941825,
+        941831,
+        ""
+      ],
+      [
+        956328,
+        956328,
+        ",!_&&la&&Xr?Z.createElement(T3QuickHost,{key:JSON.stringify([la.environmentId,la.threadId]),control:quickControl,parent:la,panel:H1,messages:K?.messages,start:u_.openQuick,available:u_.available&&m_===null}):null"
+      ],
+      [
+        965149,
+        965149,
+        {
+          "src": "ThreadRouteView-30.js"
+        }
+      ]
+    ]
+  },
+  "diffRendering-iPGVJzTB.css": {
+    "sha256": "e101166e3f61620ab2c110f1dc9e361458f7510798fb0cc467c4b0c7b6129667",
+    "edits": [
+      [
+        576583,
+        576583,
+        {
+          "src": "math.css"
+        }
+      ]
+    ]
+  },
+  "runtimeLayer-C_f5DgFI.mjs": {
+    "sha256": "a6e5937cbc3dfc8fa255532b8b61fb60afeebf4cdb3d4cb305dfbf2c3b838826",
+    "edits": [
+      [
+        2826441,
+        2826441,
+        "createdBy==='agent'&&r.creationSource==='server'&&r.messageId?.startsWith('t3goal-')&&!lgAccept(d,r))return yield*new OrchestratorDispatchError({commandId:r.commandId,commandType:r.type,cause:'Goal continuation no longer current.'});if(r."
+      ],
+      [
+        3001405,
+        3001405,
+        "\n/* T3GoalAwaitCaptureV2: wait outside both dispatch locks, never replay an old turn. */\nif(e.type==='message.dispatch'&&e.createdBy==='agent'&&e.creationSource==='server'&&e.messageId?.startsWith('t3goal-')&&e.dispatchMode.type==='start_immediately'){\n yield*De(e.threadId).pipe(Dl({duration:'8 seconds',orElse:()=>K}));\n}\n"
+      ],
+      [
+        3201461,
+        3201461,
+        "yield*lgInstallWorker(n,t);"
+      ],
+      [
+        4268972,
+        4268987,
+        "portableHint=(t||Je||e.resume)?\"\":yield*localMemoryEffect({...e,message:{...e.message,text:Xe},providerThread:n,handoff:!!(a.context||Ge.length||r.handoffs.length)});let l=[a.context,s,nt,portableHi"
+      ],
+      [
+        4272169,
+        4272169,
+        "||(!Je&&!ge&&!Ze)"
+      ],
+      [
+        4428379,
+        4428379,
+        {
+          "runtime": true
+        }
+      ]
+    ]
+  },
+  "sourceControlAppAccessToast-CC73MZnZ.js": {
+    "sha256": "cf8c3d17b6ac6e555bf0504389b2987436e9c3c4c2e3229a2e5f241b9edd4089",
+    "edits": [
+      [
+        189476,
+        189476,
+        "a?.localCtxReview?null:"
+      ],
+      [
+        190465,
+        190465,
+        "!a?.localCtxReview&&"
+      ],
+      [
+        190865,
+        190865,
+        "if(a?.localCtxReview){\n     const r=await window.localCtxV1.call({op:'save',tid:W,env:i.environmentId,mode:'review'});\n     if(r?.mode!=='review')throw Error('无法保存独立复核设置，未打开草稿');\n    }"
+      ]
+    ]
+  },
+  "vector-pictures-BWXFMe5O.js": {
+    "sha256": "e582786073a4656792ae41f5968452104fb7e8db1e304fae904f15a9c7d60c9b",
+    "edits": [
+      [
+        5386,
+        5386,
+        "data-t3-page\":a+1,\""
+      ]
+    ]
+  }
+}

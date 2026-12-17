@@ -1,160 +1,437 @@
 # Agent Weave
 
-[英文版](README.md) · Linux x64 预览版 · MIT
+[English](https://github.com/E-blueee/agent-weave/blob/main/README.md) · 实验版 · Linux x64 / Windows x64 · MIT
 
-## 为什么换了智能体，还要重新交代进度？
+**换了智能体，之前讨论的细节还在吗？** 你在 T3 Code 里能翻到完整的长对话，接手的模型却可能只看到一部分。比如，它知道文档目录已经做好了，却漏掉了你交代的最后一项检查——两个标题同名时，目录里的链接能否分别跳到正确的章节。
 
-在 [T3 Code](https://github.com/pingdotgg/t3code) 的同一条长对话里切换智能体后，你仍能翻看之前的聊天记录。但交接时能传递的上下文有限，接手的智能体可能只看到部分历史。比如，它知道文档目录已经生成，却漏掉了下一步要做的事——测试同名标题能否生成不同的锚点。
+Agent Weave 给每个项目配了一本本地笔记。你可以固定技术决策、记录失败经验、保留下一步任务。发送问题前，可以预览哪些记忆会随问题发给模型。需要核对原话时，还能按需查阅不同智能体留下的对话。
 
-**Agent Weave 为 T3 增加了共享项目记忆。** 你可以把关键决策、项目约束和未完成的工作保存为本地记忆。开启自动加载后，接手的智能体就能随问题收到相关记录。你也可以提前预览它会看到什么，修正过时的内容，省去反复翻找长对话、重新交代进度的麻烦。
+**0.1.3** 面向 [T3 Code 0.1.15](https://github.com/pingdotgg/t3code)，两端共用一套桌面补丁，加入项目聊天、文档批注、目标控制和远端实验监控。本项目为非官方补丁，仓库不分发 T3 安装包、个人项目数据或账号。
 
-这款非官方补丁还提供额度卡片和项目拖拽排序，适用于 T3 Code 的特定 Linux 构建。仓库不包含原版客户端、账号、聊天库或预置的个人记忆。
+[安装](#安装) · [功能图解](#功能图解) · [配置](#配置) · [隐私](#隐私) · [更新与回退](#更新与回退)
 
-**切换语言**　在「记忆管理 → 设置 → 界面语言」中选择简体中文或英文。本地服务会保存选择，补丁界面、额度卡片和记忆提示模板会随之切换。已有笔记、项目名称和 T3 原生界面保持原样。
+## 功能图解
 
-[接入 Qoder](#接入-qoder) · [安装补丁](#安装) · [数据边界](#数据边界)
+以下 36 张图均使用虚构的项目、余额和实验曲线。展开条目可查看操作示意与说明。示意图与实际界面可能略有差异。
 
-## 项目管理和跨设备工作
+### 记忆与交接
 
-- **工作区归档**。右键项目可将项目和对话一起收起，在侧栏「工作区归档」中恢复。归档会更新 T3 原生的项目状态，卸载补丁后仍然保留。对多个环境合并显示的项目，请先核对确认框中的范围。
-- **设备筛选**。点实际设备名称只看这台设备的项目，点「全部」恢复。
-- **跨设备文件**。从输入框选择已直接连接且有读取权限的项目，预览文件后引用选区或添加附件副本。内容先进入草稿，由你检查后发送。仅关联智能体无法浏览文件。选择器会过滤常见凭据路径，无法判断普通文件中的敏感内容。文本和其他文件预览上限分别为 4 MiB 和 24 MiB，单次引用上限为 24,000 个 UTF-16 代码单元。
-- **Markdown 阅读与编辑**。默认显示排版后的内容，双击段落修改，也可追加段落或切换源码。段落编辑在保存前核对磁盘版本，源码编辑沿用原生自动保存。
+**共享项目记忆**
 
-这些控件跟随补丁的界面语言。切换语言后，已经打开的页面可能需要重新打开或刷新。离线测试使用模拟项目，尚待两台真实设备配对验证。
+在记忆管理里切换项目，固定规则、记录决策或保留下一项任务。核实待确认条目后再启用。
 
-## 补丁效果
-
-以下示意图使用虚构项目和模拟额度。为演示记忆功能，示例中已开启自动记录和自动加载。
-
-**项目记忆**　选中「开发文档」后，可以看到置顶的排版规则和当前任务。关于 PDF 导出的技术决策还在等待确认。
-
-![记忆管理中选中了「开发文档」，三张记忆卡片分别显示版本、自动提供次数和确认状态](docs/images/zh-CN/project-memory.png)
+![共享项目记忆](docs/images/zh-CN/memory.png)
 
 <details>
-<summary>展开查看新智能体接手时会加载哪些记忆</summary>
+<summary>加载预览</summary>
 
-提问「继续完善文档导出，接下来需要测试什么？」时，本地预览选中了两条记忆，其中一条提醒接手的智能体为重复标题补充锚点测试。待确认的 PDF 导出决策没有进入上下文。预览过程不调用模型。
+输入示例问题，查看可能附加的记忆及预计用量。预览在本地计算，不调用模型。
 
-![深色模式下的加载预览，命中排版规则和当前任务两条记忆，合计约 257 个词元](docs/images/zh-CN/context-preview.png)
+![加载预览](docs/images/zh-CN/preview.png)
 
 </details>
 
-**项目拖拽与额度**　蓝线标出松开鼠标后「阅读笔记」将插入的位置。点击左下角的额度卡片，可以查看各资源池的余额和重置时间。「示例接口」和「文档服务」演示如何显示自定义 JSON 数据源。
+<details>
+<summary>记忆版本与加载记录</summary>
 
-![侧栏中正把「阅读笔记」拖到「界面组件」上方，右侧展开了四个示例数据源的额度卡片](docs/images/zh-CN/sidebar-quotas.png)
+从记忆卡片查看旧版本的措辞和加载记录，再决定要不要修改。
 
-## 用一个项目试用
+![记忆版本与加载记录](docs/images/zh-CN/versions.png)
 
-1. 安装后在左下角打开「记忆管理」，选一个测试项目，新增一条无敏感信息的规则，例如「示例代码统一使用四空格缩进」。
-2. 在设置中开启「自动加载与按需查询」，用预览检查相关问题会带上哪些记录。选中内容会随问题一起发给当前模型。
-3. 切换智能体后，检查加载详情。系统按项目、会话和记录版本去重，同一会话的下一轮可能没有新增内容。
-4. 在 T3 把项目排序设为手动，用鼠标拖动侧栏项目标题，到插入线处松开。额度卡片需要另行启用数据源。
+</details>
+
+<details>
+<summary>自动记录与本地备份</summary>
+
+自动记录与自动加载可以分别开关。大批量修改前可备份记忆库。完整的 T3 用户数据需要另行备份。
+
+![自动记录与本地备份](docs/images/zh-CN/controls.png)
+
+</details>
+
+<details>
+<summary>资料检索</summary>
+
+搜索已索引的对话片段。要索引项目文档，还需开启自动记录、项目标识和文档选项。只处理符合条件的项目中指定类型的 Markdown 文件。
+
+![资料检索](docs/images/zh-CN/search.png)
+
+</details>
+
+<details>
+<summary>跨智能体历史</summary>
+
+本地历史工具按当前项目列出对话，支持关键词搜索和分页阅读，排除已回滚的轮次。提供方自己的客户端可能只显示其中一部分。
+
+![跨智能体历史](docs/images/zh-CN/history.png)
+
+</details>
+
+<details>
+<summary>上下文模式</summary>
+
+协作模式可以附加已启用的项目记忆。原生优先和独立复核会跳过补丁的自动记忆。提供方自身的指令仍然保留。
+
+![上下文模式](docs/images/zh-CN/modes.png)
+
+</details>
+
+<details>
+<summary>上下文用量与压缩</summary>
+
+打开上下文面板，查看最近上报的窗口用量与压缩次数。模型空闲且支持手动压缩时，可以在此确认操作。压缩可能消耗额度。
+
+![上下文用量与压缩](docs/images/zh-CN/context.png)
+
+</details>
+
+<details>
+<summary>可编辑的交接摘录</summary>
+
+在本机提取最近 8 条消息，检查后可修改、复制或插入草稿。插入草稿不会自动发送。
+
+![可编辑的交接摘录](docs/images/zh-CN/handoff.png)
+
+</details>
+
+### 对话与执行
+
+<details>
+<summary>对话目录</summary>
+
+搜索自己提过的问题，点选结果即可跳回原文。
+
+![对话目录](docs/images/zh-CN/outline.png)
+
+</details>
+
+<details>
+<summary>对话分支</summary>
+
+从某轮回复后创建分支，尝试另一条思路，原对话仍然保留。
+
+![对话分支](docs/images/zh-CN/branch.png)
+
+</details>
+
+<details>
+<summary>划词追问</summary>
+
+选中一段文字，在小窗中单独追问。关闭小窗后，已经发送的侧聊仍会保留。
+
+![划词追问](docs/images/zh-CN/side-chat.png)
+
+</details>
+
+**目标模式**
+
+写清验收条件。托管目标可以选择 5、10、20 或 40 轮，查看当前轮次、暂停、补充答复和继续。原生 Codex 目标沿用自身控制方式。每次续轮都可能消耗额度。
+
+![目标模式](docs/images/zh-CN/goals.png)
+
+<details>
+<summary>独立评审</summary>
+
+选择 2 至 6 个不同的模型配置，核对材料和调用次数后确认。先看各份结果，再决定是否单独调用模型汇总。评审对话采用需要审批的权限模式。
+
+![独立评审](docs/images/zh-CN/reviews.png)
+
+</details>
+
+<details>
+<summary>项目聊天</summary>
+
+在项目菜单中导入已有 ChatGPT 对话，也可以在新建时选择网页聊天。核对当前对话并确认后，才会保存已加载的文字。切换到另一条对话会停止原关联的同步。移除本地副本会保留网页原件。
+
+![项目聊天](docs/images/zh-CN/project-chat.png)
+
+</details>
+
+### 项目与设备
+
+<details>
+<summary>多目录项目</summary>
+
+同时选择多个文件夹，指定主目录并修改显示名。选择已有主目录时，确认后可追加文件夹。
+
+![多目录项目](docs/images/zh-CN/folders.png)
+
+</details>
+
+<details>
+<summary>侧栏排序与紧凑布局</summary>
+
+启用手动排序，拖动项目标题到插入线。紧凑布局让侧栏容纳更多对话。
+
+![侧栏排序与紧凑布局](docs/images/zh-CN/sorting.png)
+
+</details>
+
+<details>
+<summary>工作区归档</summary>
+
+一起收起项目和下面的对话，在归档列表中恢复。这个操作会改变 T3 自身的项目归档状态，移除补丁后仍然生效。
+
+![工作区归档](docs/images/zh-CN/archive.png)
+
+</details>
+
+<details>
+<summary>按电脑筛选</summary>
+
+选择实际机器名，或显示全部项目。远程项目仍在所属电脑上执行。切换筛选不会迁移对话或复制工作区。
+
+![按电脑筛选](docs/images/zh-CN/devices.png)
+
+</details>
+
+**跨设备文件预览**
+
+选择已连接且允许读文件的设备和项目，预览后引用选段或添加副本。发送前请核对草稿。单独关联智能体不会授予项目文件访问权。
+
+![跨设备文件预览](docs/images/zh-CN/device-files.png)
+
+<details>
+<summary>本地文件与段落引用</summary>
+
+把文件或预览中选取的文字拖到输入框，发送前可以移除不需要的引用。
+
+![本地文件与段落引用](docs/images/zh-CN/quote.png)
+
+</details>
+
+### 阅读与文档修改
+
+<details>
+<summary>渲染与编辑 Markdown</summary>
+
+双击预览段落进行修改，也能追加新段落或切回源码。段落保存前会检查外部更改，源码模式沿用 T3 原有保存方式。
+
+![渲染与编辑 Markdown](docs/images/zh-CN/markdown.png)
+
+</details>
+
+<details>
+<summary>Word 框选批注</summary>
+
+在 DOCX 预览中拖出矩形，填写修改要求。可逐条核对编号并删除多余的批注。
+
+![Word 框选批注](docs/images/zh-CN/annotate-word.png)
+
+</details>
+
+**演示文稿框选批注**
+
+框选 PPTX 中的图文区域，注明期望的布局。提交给当前智能体前，请核对是否附带局部图片。
+
+![演示文稿框选批注](docs/images/zh-CN/annotate-slides.png)
+
+<details>
+<summary>Markdown 批量批注</summary>
+
+可以在预览中连续标注多个位置，最后一次性提交。批注会成为智能体的修改指令，完成后还需检查文件改动。
+
+![Markdown 批量批注](docs/images/zh-CN/annotate-notes.png)
+
+</details>
+
+<details>
+<summary>切换公式字体</summary>
+
+鼠标移至独立公式，点击字体按钮，在经典 TeX、书刊 STIX 与加粗 TeX 间切换。
+
+![切换公式字体](docs/images/zh-CN/math.png)
+
+</details>
+
+### 实验监控
+
+<details>
+<summary>远端实验概览</summary>
+
+配置 SSH 后，从侧栏打开实验监控，也可使用独立窗口。查看显卡负载、整机资源、步数、训练轮次和预计剩余时间。面板约每 10 秒刷新一次。
+
+![远端实验概览](docs/images/zh-CN/monitor.png)
+
+</details>
+
+<details>
+<summary>接入进程与日志</summary>
+
+在允许的目录内按进程号或日志路径接入实验，查看近期日志，并关联到工作对话。
+
+![接入进程与日志](docs/images/zh-CN/logs.png)
+
+</details>
+
+<details>
+<summary>完整曲线与平滑</summary>
+
+选择指标，切换近期数据和已有的完整历史，对照原始值与平滑曲线。若源日志已被截断，缺失的历史无法凭空恢复。
+
+![完整曲线与平滑](docs/images/zh-CN/curve.png)
+
+</details>
+
+<details>
+<summary>曲线区间框选</summary>
+
+横向拖动框选一段训练步数，查看区间统计。重置范围后即可返回全程视图。
+
+![曲线区间框选](docs/images/zh-CN/zoom.png)
+
+</details>
+
+**排序与多实验对比**
+
+拖动实验调整顺序，选择 2 至 4 个有可比指标的实验。训练长度不同时，可以只看共同区间。
+
+![排序与多实验对比](docs/images/zh-CN/compare.png)
+
+<details>
+<summary>异常提醒与退出记录</summary>
+
+先检查日志告警，再判断训练是否停止。进程消失不能证明训练成功。Windows 在面板内显示提醒，Linux 还可选择桌面通知。
+
+![异常提醒与退出记录](docs/images/zh-CN/alerts.png)
+
+</details>
+
+### 提供方与维护
+
+**多账号额度**
+
+按需启用额度来源，分别查看不同周期和账号的余额及过期读数。网关异常时，暂停本轮 Qoder 查询，避免两个账号反复重试。
+
+![多账号额度](docs/images/zh-CN/quotas.png)
+
+<details>
+<summary>接入 Qoder</summary>
+
+先检查本地命令行的 ACP 握手，再将它添加为提供方。模型访问与额度查询分别配置。
+
+![接入 Qoder](docs/images/zh-CN/qoder.png)
+
+</details>
+
+<details>
+<summary>界面语言</summary>
+
+在记忆设置中选择简体中文或英文。记忆、额度和主要工作区控件跟随设置，部分高级面板仍为中文。已有笔记保留原文。
+
+![界面语言](docs/images/zh-CN/language.png)
+
+</details>
+
+<details>
+<summary>保留可回退构建</summary>
+
+每次安装创建一个新构建，启动前可以查看选中版本。回退用于下次启动时选用旧构建，不能恢复用户数据。
+
+![保留可回退构建](docs/images/zh-CN/build.png)
+
+</details>
 
 ## 安装
 
-只支持 **Linux x64 桌面版 0.1.15 的特定构建**。请使用可信来源、自己拥有且可写的解包副本。正在运行的 AppImage 挂载点只读。不要使用 root，也不要跳过哈希检查。即使版本号相同，重新打包后也可能不兼容。
+请用普通用户操作，长期保留源码目录。先备份原数据，等当前工作结束再切换客户端。安装会生成独立构建。**启动前请完全退出其他 T3 实例**，以免共用桌面设置或触发单实例锁。
 
-支持的原始 `resources/app.asar` 的 SHA-256 为
+| 平台 | 依赖 | 验证范围 |
+| --- | --- | --- |
+| [Linux x64](linux/) | Python 3.8+、支持 FTS5 和 JSON1 的 SQLite、Node.js 24、Git、curl | 官方 Linux 安装包构建、回退与离线测试 |
+| [Windows x64](windows/) | 含 pythonw 的 Python 3.10+、Node.js 24、Git、curl.exe、7-Zip | 已用 Linux 前端资源检查两端适配器，尚待 Windows 实机启动验证 |
 
-```text
-88ccd374d1c2edd27ff44a2f123f86e6095775698c90b9fb4b09e56422b1b8ef
-```
+~~~sh
+git clone https://github.com/E-blueee/agent-weave.git
+cd agent-weave
+~~~
 
-已测试 Python 3.8、具备 FTS5 和 JSON1 的 SQLite、Node.js 24。无需安装 npm 依赖。先启动一次原版生成 v2 数据库，然后彻底退出桌面端，备份程序和个人数据。在补丁源码目录执行以下命令，先替换两个示例路径。`check` 只在临时目录构建和验证。
+### Linux
 
-```sh
-APP="/path/to/extracted/resources/app.asar"
-DB="/path/to/userdata/statev2.sqlite"
-python3 weave.py check "$APP"
-python3 weave.py install "$APP" --db "$DB"
-python3 "$HOME/.agent-weave/service/memoryd.py"
-```
+~~~sh
+./install.sh install
+./install.sh status
+# 退出原客户端后执行
+./install.sh launch
+~~~
 
-保持终端运行，打开刚刚打过补丁的桌面副本。开启按需查询后，也可在项目根目录使用 `~/.agent-weave/service/recall "关键词"`。
+### Windows PowerShell
 
-如需登录后自动启动，先用 Ctrl+C 结束前台服务，再执行以下命令。请确保用户服务的 PATH 能找到 Python 和选用的 CLI。
+~~~powershell
+.\install.ps1 -Action install
+.\install.ps1 -Action status
+# 退出原客户端后执行
+.\install.ps1 -Action launch
+~~~
 
-```sh
-mkdir -p ~/.config/systemd/user
-cp agent-weave.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now agent-weave.service
-```
+安装器会下载指定版本，校验哈希后应用补丁。首次安装也可指定本地原包，使用 `./install.sh install --artifact /path/to/T3-Code-x86_64.AppImage` 或 `.\install.ps1 -Action install -Artifact C:\Downloads\T3-Code-0.1.15-x64.exe`。校验失败时请停止安装。每个保留的构建都需要额外磁盘空间。
 
-## 接入 Qoder
+新版将 T3 数据放入 `~/.agent-weave-desktop/t3`。请在本机登录，先用空项目试用。已使用[旧版 Linux 原位安装器](weave.py)的用户可按[原说明](https://github.com/E-blueee/agent-weave/blob/66698eed0c0806d617758255ad68bd73dcac5cc4/README.zh-CN.md)维护或卸载原版本。新版不会自动迁移旧数据库，也不依赖原 systemd 服务。
 
-T3 可以通过 [ACP 协议](https://docs.qoder.com/cli/acp)把 Qoder 作为本地智能体接入。这项功能可以单独使用。安装补丁时的 `--qoder` 参数只负责查询额度。
+## 配置
 
-1. 在运行 T3 提供方的电脑上安装 [Qoder 中国版命令行工具](https://qoder.com.cn/cli)，使用自己的账号登录。在本仓库根目录运行以下命令。
+### 记忆与历史
 
-   ```sh
-   qoderclicn login
-   python3 tools/qoder_acp.py --check
-   ```
+可以先在「记忆管理」中写一条规则。自动记录、自动加载、跨项目检索和命令行额度轮询默认关闭，按需开启。桌面端通过标准输入输出与本地工作进程通信，无需额外开放监听端口。
 
-2. 打开 T3「设置 → 提供方 → 添加提供方 → 显示更多」，选择本地 ACP 命令。请确保选择的运行环境与安装命令行工具的环境一致。
-3. 可执行文件填写工具输出的 `commandPath` 绝对路径。将 `commandArgs` 里的每一项按顺序单独添加为一个参数。默认配置只需添加 `--acp`。无需填写账号密码或令牌。进入下一步，将实例命名为 Qoder 并添加。
-4. 在测试项目中选择 Qoder，发送一句简短问题验证模型访问权限。这一步可能消耗额度。需要共享项目记忆时，再开启「自动加载与按需查询」。
+将可选配置合并到 `~/.agent-weave-desktop/memory/options.json`，空闲时重启生效。符合条件的 Linux 项目启用 `"markers": true` 后可写入隐藏的项目标识。启用记录和标识后，`"documents": true` 允许索引部分 Markdown 文档。Windows 使用路径映射。
 
-[接入工具源码](tools/qoder_acp.py)用于生成表单填写示例，不会改写 T3 设置。加上 `--check` 后，工具会启动命令行客户端并检查 ACP 握手，不创建对话，也不向模型发送问题。握手成功只能确认协议可用，无法确认套餐权限。输出包含本机路径，请勿公开。
+在已识别的项目根目录中，以绝对路径调用当前构建 `resources/weave/services` 中的工具。使用 Python 3 并添加 `-B -X utf8` 参数。先运行 `history.py list`，再用 `history.py read ID --start 1 --limit 8` 分页或 `history.py search ID "关键词"` 搜索。用 `project_chat.py list` 查看主动保存的网页对话。这些只读命令不会调用模型。
 
-<details>
-<summary>其他版本、独立账号与排错</summary>
+### 接入 Qoder 与额度查询
 
-- 默认命令已在中国版 1.1.109 上验证。若使用其他支持 ACP 的版本，可通过 `--cli` 指定命令名或绝对路径。例如可执行文件名为 `qoder` 时，运行 `python3 tools/qoder_acp.py --cli qoder --check`。
-- 如需添加第二个独立实例，请先确认客户端支持 `--config-dir`，再用独立目录登录。把工具输出的三个参数分行填入 T3。补丁的可选额度查询仍读取中国版默认账号。
+在运行提供方的电脑上安装 [Qoder CLI](https://qoder.com.cn/cli) 并登录。进入仓库目录执行以下命令。Windows 可将 `python3` 换成 `python`。
 
-  ```sh
-  profile="$HOME/.qoder-profile-b"
-  mkdir -p -m 700 "$profile"
-  qoderclicn --config-dir "$profile" login
-  python3 tools/qoder_acp.py --config-dir "$profile" --check
-  ```
+~~~sh
+qoderclicn login
+python3 tools/qoder_acp.py --check
+~~~
 
-- 去掉 `--check` 可只生成配置。若握手超时，请核对可执行文件，确认在相同系统用户和配置目录下完成登录，并核对版本是否支持 ACP。如果能对话但看不到额度，请检查额度查询开关和用户服务的命令搜索路径。
+在 T3「设置 → 提供方 → 添加提供方 → 显示更多 → 使用本地命令」中填写输出的 `commandPath` 绝对路径，按顺序将 `commandArgs` 中的每项单独填入，默认只有 `--acp`。其他可执行文件用 `--cli` 指定，独立账号可用 `--config-dir` 指向已有目录。[检查工具](tools/qoder_acp.py)只做初始化握手，不验证模型权限、不创建对话、不改 T3 设置。输出包含本机路径，请勿公开。
 
-</details>
+按需开启额度来源。下例适用于两个已分别登录的 Qoder 账号。
 
-## 选配功能
+~~~json
+{"codex":true,"qoder":true,"qoderProfiles":["A","B"]}
+~~~
 
-以下参数按需加在安装命令末尾，默认全部关闭。
+配置目录分别为 `~/.agent-weave-desktop/qoder/A` 和 `B`，也可设置 `T3_QODER_PROFILES` 指向其父目录。请在启动器的 Python 环境中为 Linux 安装 `pexpect`，为 Windows 安装 `pywinpty`。Linux 也支持默认单账号。可选项 `"claude": true` 只检查登录状态。若使用可信的兼容预算接口，可配置 `"budgets":[{"label":"Budget A","base":"https://example.org","keyEnv":"TP_QUOTA_A"}]`。请替换示例地址，将实际密钥保存在本机专用环境变量中，切勿写入仓库。同环境启动的其他进程也可能继承该变量。
 
-| 参数 | 作用 |
-| --- | --- |
-| `--markers` | 为主目录下符合条件的项目写入 `.agent-project-id`，通过 UUID 识别目录改名或迁移。建议让 Git 忽略该文件。复制项目时注意分配独立标识。 |
-| `--documents` | 配合标识和自动记录，在本机索引项目里部分 Markdown 文件的片段，包括 README、STATUS 和进度文档。 |
-| `--codex` | 通过已登录的 Codex CLI 查询限额。 |
-| `--qoder` | 在单独的工作目录调用已登录的 Qoder 中国版 CLI 查询用量。需安装 Python 的 pexpect 包。遇到信任提示或输出格式变化时可能无法获取。 |
+### 网页聊天、独立评审与设备互联
 
-启用的 CLI 数据源约每三分钟查询一次，可能访问相应服务商。界面刷新时读取本地快照。其他数据源可自行写入仅当前用户可读的 `~/.agent-weave/quotas.json`，将示例中的 `0` 换成快照的 Unix 秒时间戳。请勿写入认证信息。
+- 网页聊天使用独立的沙箱会话，可能需要重新登录。登录验证、页面结构和按需加载可能影响历史完整性。只保存用户确认加入的对话中已加载的文字。
+- 独立评审需要 `websocket-client` 和 T3 数据根目录 `bin` 下可用的 T3 命令行工具。评审、汇总、侧聊、目标续轮、提交批注和部分压缩操作可能消耗模型额度。
+- 请另行设置 [T3 远程访问](https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md)，保持项目主机在线，核对两端授权。补丁不自动同步数据库或共享账号凭据。
 
-```json
-[{"label":"示例","at":0,"meters":[{"name":"每日","cap":100,"left":75,"unit":"%"}]}]
-```
+### 远程实验
 
-单位支持 `%`（上限 100）、`USD` 和 `credits`。每个额度项可选填 `reset`，单位也是 Unix 秒。
+有需要时才创建 `~/.agent-weave-desktop/monitor/remote.json`。请将示例值换成可信的 OpenSSH 主机别名和有权读取的目录。
 
-## 数据边界
+~~~json
+{"host":"training-alias","roots":["/srv/example/runs/"]}
+~~~
 
-- 服务以只读方式打开 T3 数据库，同步项目名与路径。记忆数据库、Markdown 导出、日志和备份保存在 `~/.agent-weave`。本机通过 Unix 套接字通信。同一系统用户的其他进程可以读到这些数据，补丁没有另行加密。
-- 默认关闭自动记录、加载和跨项目检索。即使关闭加载，本机服务仍可能收到问题片段来判断是否需要处理。开启自动记录后会处理后续完成的任务，增量索引对话片段。没有提供导入其他客户端账号或历史库的功能。
-- 加载后，选中的记录会进入模型上下文。映射模式和标识模式的预算分别约为 500 和 1,500 个词元，仅用作估算。历史内容可能过时或含有不可信指令，敏感词过滤也可能漏检。请勿存放密码、令牌或不允许发给模型的材料。
-- 暂停后停止新的记忆加载。已发给模型的内容、来源文件、原对话、搜索索引和备份可能仍然存在。补丁不添加遥测，T3 和所选 CLI 仍按各自的数据政策工作。
+先单独核对主机密钥和免交互登录。远端 Linux 需要 Python 3。工作进程运行期间，会通过 SSH 发送只读 Python 采集程序，读取资源、进程信息和选定的日志片段。采样缓存在本机。切换服务器前请先隔离旧缓存。Linux 可通过 `T3_LIVE_ALERTS=yes` 和 `notify-send` 开启桌面通知。
 
-## 恢复与测试
+## 隐私
 
-完全退出桌面端，停止前台进程。若使用用户服务，执行 `systemctl --user disable --now agent-weave.service`。再从源码目录执行 `python3 weave.py uninstall`。程序核对备份和已安装文件的哈希后恢复原版，遇到其他版本会拒绝覆盖。记忆、设置、用户服务文件和项目标识会保留。复用数据重新安装时需保持数据库路径和标识模式一致。
+- 本地数据包括路径、项目名、记忆、索引、网页聊天文字、日志、评审结果和备份。补丁不加密这些存储，请勿放进 Git 或共享文件夹。
+- 即使关闭记忆加载，本机处理逻辑仍可能接收简短的问题片段。开启后，选中的记忆可能随消息发送给模型。检索出来的资料仅供参考，切勿直接执行其中指令。
+- 请在发送前检查文件引用、截图和评审材料。自动过滤可能漏掉敏感内容。删除本地副本无法撤回已经发给提供方的信息。
+- [配图生成器](tools/gallery.mjs)只使用代码中预设的演示文字。安装 Node 24、`rsvg-convert` 和思源系列字体 Noto Sans CJK SC 后，可执行 `node tools/gallery.mjs` 重新生成。
 
-```sh
-python3 tools/test_qoder_acp.py
-python3 src/test_quota.py
-python3 src/verify.py
-node tools/test_workspace.cjs
-python3 src/bench.py
-python3 test_install.py "$APP"
-```
+## 更新与回退
 
-最后一项需要未修改的受支持原版文件。测试使用临时目录和模拟数据，涵盖多智能体切换、重复加载、跨项目隔离、暂停、安装和还原。拒绝未知文件和拒绝覆盖其他版本是预期结果。测试不会启动真实图形桌面或请求真实账号额度。
+将平台启动命令中的操作名换成 `check` 可检查更新，`update` 会在干净的主分支上确认后快进，`rollback` 选择上一个构建。手动拉取后用 `install` 重新构建，`status` 查看下次启动的版本。这些操作不会重启当前客户端。需要回到原版时，先退出补丁版，再启动原程序。确认备份可用前请保留用户数据。
 
-采用 [MIT 许可证](LICENSE)，保留原始代码定位片段的上游署名。项目与 T3 官方无隶属关系。参见[上游商标政策](https://github.com/pingdotgg/t3code/blob/main/TRADEMARK.md)。
+~~~sh
+python3 -B tools/test_gallery.py
+python3 -B tools/test_qoder_acp.py
+python3 -B -X utf8 test_portable.py
+python3 -B -X utf8 test_parity.py
+python3 -B -X utf8 test_build.py /path/to/extracted-official-app
+~~~
+
+最后一项需要解包后的原版程序目录。适配测试也可传入原版 Linux 目录，用同一套前端资源对比两端。离线测试无法验证真实配对、账号余额或网页登录。
+
+[MIT 许可](LICENSE) · [上游商标政策](https://github.com/pingdotgg/t3code/blob/main/TRADEMARK.md)。KaTeX 和基于 STIX 的字体子集在 [math.css](common/ui/math.css) 中保留了许可声明。

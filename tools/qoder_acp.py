@@ -5,7 +5,8 @@ import argparse
 import json
 import os
 from pathlib import Path
-import selectors
+import queue
+import threading
 import shutil
 import subprocess
 import sys
@@ -55,36 +56,53 @@ def check(config, timeout=15):
             proc.stdin.flush()
             deadline = time.monotonic() + timeout
             buf = b""
-            with selectors.DefaultSelector() as selector:
-                selector.register(proc.stdout, selectors.EVENT_READ)
-                while time.monotonic() < deadline and selector.select(deadline - time.monotonic()):
-                    block = os.read(proc.stdout.fileno(), 8192)
-                    if not block:
-                        break
-                    buf += block
-                    if len(buf) > 1048576:
-                        break
-                    while b"\n" in buf:
-                        line, buf = buf.split(b"\n", 1)
-                        try:
-                            reply = json.loads(line)
-                        except (ValueError, UnicodeError):
-                            continue
-                        if not isinstance(reply, dict) or reply.get("id") != 1:
-                            continue
-                        result = reply.get("result")
-                        if (reply.get("jsonrpc") == "2.0" and isinstance(result, dict)
-                                and result.get("protocolVersion") == 1
-                                and isinstance(result.get("agentCapabilities"), dict)):
-                            return
-                        raise ValueError("The CLI did not accept ACP version 1.")
+            # Windows select() cannot watch an anonymous subprocess pipe.
+            blocks = queue.Queue()
+            def read_pipe():
+                total = 0
+                try:
+                    while total <= 1048576:
+                        part = os.read(proc.stdout.fileno(), 8192)
+                        if not part:
+                            break
+                        total += len(part)
+                        blocks.put(part)
+                except (ValueError, OSError):
+                    pass
+                finally:
+                    blocks.put(b"")
+            reader = threading.Thread(target=read_pipe, daemon=True)
+            reader.start()
+            while time.monotonic() < deadline:
+                try:
+                    block = blocks.get(timeout=max(0, deadline - time.monotonic()))
+                except queue.Empty:
+                    break
+                if not block:
+                    break
+                buf += block
+                if len(buf) > 1048576:
+                    break
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    try:
+                        reply = json.loads(line)
+                    except (ValueError, UnicodeError):
+                        continue
+                    if not isinstance(reply, dict) or reply.get("id") != 1:
+                        continue
+                    result = reply.get("result")
+                    if (reply.get("jsonrpc") == "2.0" and isinstance(result, dict)
+                            and result.get("protocolVersion") == 1
+                            and isinstance(result.get("agentCapabilities"), dict)):
+                        return
+                    raise ValueError("The CLI did not accept ACP version 1.")
             raise ValueError("No ACP initialize response. Check the CLI version and login.")
         finally:
             try:
                 proc.stdin.close()
             except BrokenPipeError:
                 pass
-            proc.stdout.close()
             if proc.poll() is None:
                 proc.terminate()
                 try:
@@ -92,6 +110,7 @@ def check(config, timeout=15):
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait()
+            proc.stdout.close()
 
 
 def main():

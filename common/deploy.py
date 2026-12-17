@@ -1,0 +1,202 @@
+"""Stage and verify independent builds, leaving the active desktop running."""
+import argparse
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+from .bundle import build, digest, require
+from .targets import ROOT, target
+
+REPO = "https://github.com/E-blueee/agent-weave.git"
+
+
+def git(*args):
+    return subprocess.check_output(
+        ["git", "-C", str(ROOT), *args], text=True, timeout=40,
+        env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
+    ).strip()
+
+
+def source_revision():
+    """Allow installation from a ZIP without misidentifying locally edited code."""
+    if not (ROOT / ".git").exists():
+        return None
+    try:
+        if not git("status", "--porcelain"):
+            return git("rev-parse", "HEAD")
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+class Installation:
+    def __init__(self, system, base, *, releases=None, upstream=None, entry=None, desktop_prefix=b""):
+        self.system = system
+        self.base = base
+        self.state_file = base / "versions.json"
+        self.releases = releases or base / "releases"
+        self.upstream = upstream or base / "upstream-0.1.15"
+        self.entry = entry or ROOT / "deploy.py"
+        self.desktop_prefix = desktop_prefix
+
+    def check_host(self):
+        self.system.check_host()
+        require(platform.machine().lower() in ("x86_64", "amd64"), "Only x64 is supported")
+        require(not self.base.is_symlink() and not self.releases.is_symlink(), "Use a local profile directory")
+        self.base.mkdir(exist_ok=True, mode=0o700)
+        self.releases.mkdir(exist_ok=True, mode=0o700)
+
+    def original(self, local):
+        if self.upstream.exists():
+            return self.upstream
+        system = self.system
+        self.upstream.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=self.upstream.parent) as tmp:
+            folder = Path(tmp)
+            path = local or folder / system.ARTIFACT
+            if local is None:
+                url = "https://github.com/pingdotgg/t3code/releases/download/v0.1.15/" + system.ARTIFACT
+                subprocess.run([system.CURL, "--proto", "=https", "--proto-redir", "=https",
+                                "-fSL", "--retry", "2", "-o", str(path), url], check=True)
+            require(path.is_file() and digest(path) == system.CHECKSUM, "Upstream checksum mismatch")
+            app = system.unpack(path, folder)
+            require((app / system.EXE).is_file(), "Unexpected upstream layout")
+            app.rename(self.upstream)
+        return self.upstream
+
+    def state(self):
+        if not self.state_file.is_file():
+            return {}
+        return json.loads(self.state_file.read_text(encoding="utf8"))
+
+    def status(self):
+        info = self.state()
+        info["platform"] = self.system.NAME
+        if info.get("current"):
+            folder = self.release(info["current"])
+            metadata = folder / "source.json"
+            if metadata.is_file():
+                info["source"] = json.loads(metadata.read_text(encoding="utf8"))
+        return info
+
+    def store(self, info):
+        with tempfile.NamedTemporaryFile(mode="w", dir=self.base, delete=False) as tmp:
+            json.dump(info, tmp)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp.name, self.state_file)
+
+    def release(self, tag):
+        require(isinstance(tag, str) and tag and Path(tag).name == tag and tag not in (".", ".."), "Missing release")
+        app = self.releases / tag
+        require(not app.is_symlink() and (app / self.system.EXE).is_file(), "Release missing")
+        checks = json.loads((app / "checks.json").read_text(encoding="utf8"))
+        for name in self.system.ARCHIVES:
+            require(digest(app / "resources" / name) == checks[name], "Modified build: " + name)
+        return app
+
+    def stage(self, src):
+        require(shutil.which("node"), "Node 24 is required for syntax checks")
+        ver = (ROOT / "VERSION").read_text().strip() + "-" + uuid.uuid4().hex[:10]
+        require(Path(ver).name == ver, "Invalid version")
+        source = {"platform": self.system.NAME, "commit": source_revision()}
+        with tempfile.TemporaryDirectory(dir=self.releases) as tmp:
+            app = Path(tmp) / "desktop"
+            output = Path(tmp) / "output"
+            build(src / "resources", output, self.system, desktop_prefix=self.desktop_prefix)
+            shutil.copytree(src, app, symlinks=True)
+            resources = app / "resources"
+            for name in self.system.ARCHIVES:
+                os.replace(output / name, resources / name)
+            (output / "weave").rename(resources / "weave")
+            checks = {k: digest(resources / k) for k in self.system.ARCHIVES}
+            (app / "checks.json").write_text(json.dumps(checks))
+            (app / "source.json").write_text(json.dumps(source), encoding="utf8")
+            app.rename(self.releases / ver)
+        self.release(ver)
+        self.store({"current": ver, "previous": self.state().get("current")})
+        print("Ready for the next launch:", ver)
+
+    def rollback(self):
+        info = self.state()
+        self.release(info.get("previous"))
+        self.store({"current": info["previous"], "previous": info["current"]})
+        print("Selected previous build for next launch")
+
+    def command(self, action):
+        return [sys.executable, "-B", "-X", "utf8", str(self.entry), action]
+
+    def update(self, check_only=False):
+        require(git("remote", "get-url", "origin") == REPO, "Unexpected repository URL")
+        require(not git("status", "--porcelain"), "Save local edits before updating")
+        require(git("branch", "--show-current") == "main", "Expected main")
+        git("fetch", "--no-tags", "origin", "refs/heads/main")
+        tip = git("rev-parse", "FETCH_HEAD")
+        if tip == git("rev-parse", "HEAD"):
+            print("Source up to date. Run install to rebuild.")
+            return
+        print("Available:", git("log", "--oneline", "HEAD.." + tip))
+        if check_only or input("Apply this fast-forward update for next launch? [y/N] ").lower() != "y":
+            return
+        git("merge", "--ff-only", tip)
+        subprocess.run(self.command("install"), check=True)
+
+    def notify(self):
+        stamp = self.base / "last-check"
+        if (self.base / "no-check").exists() or (stamp.exists() and time.time() - stamp.stat().st_mtime < 86400):
+            return
+        os.environ.update(GCM_INTERACTIVE="Never", GH_PROMPT_DISABLED="1", GIT_TERMINAL_PROMPT="0")
+        if git("remote", "get-url", "origin") != REPO:
+            return
+        tip = git("ls-remote", REPO, "refs/heads/main").split()[0]
+        stamp.touch()
+        if tip != git("rev-parse", "HEAD"):
+            self.system.notify("A different version is available. Run the update command after reviewing the changes.")
+
+    def launch(self, extra=()):
+        app = self.release(self.state().get("current"))
+        env = dict(os.environ, T3CODE_HOME=str(self.base / "t3"), T3CODE_DISABLE_AUTO_UPDATE="true",
+                   TP_PYTHON=self.system.python_exe(), TP_SERVICE_DIR=str(app / "resources/weave/services"))
+        env.pop("AW_DB", None)
+        subprocess.Popen([str(app / self.system.EXE), *extra], cwd=app, env=env)
+        if not (self.base / "check-updates").is_file():
+            return
+        subprocess.Popen(self.command("notify"), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+
+
+def main(installation=None):
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["notify", "install", "launch", "rollback", "status", "update", "check"])
+    parser.add_argument("--artifact", type=Path, help="Local official x64 installer or AppImage")
+    parser.add_argument("--target", choices=["linux", "windows"])
+    argv = sys.argv[1:]
+    split = argv.index("--") if "--" in argv else len(argv)
+    args = parser.parse_args(argv[:split])
+    extra = argv[split+1:]
+    if extra and args.action != "launch":
+        parser.error("Extra arguments only supported for launch")
+    app = installation or Installation(target(), Path.home() / ".agent-weave-desktop")
+    if args.target and args.target != app.system.NAME:
+        parser.error("Installer does not match the host operating system")
+    app.check_host()
+    if args.action == "install":
+        app.stage(app.original(args.artifact))
+    elif args.action == "status":
+        print(json.dumps(app.status(), indent=2))
+    elif args.action in ("check", "update"):
+        app.update(check_only=args.action == "check")
+    elif args.action == "launch":
+        app.launch(extra)
+    elif args.action == "rollback":
+        app.rollback()
+    else:
+        app.notify()

@@ -1,0 +1,31 @@
+[CmdletBinding()]
+param(
+    [ValidateSet('install','launch','status','check','update','rollback')]
+    [string]$Action='install',
+    [string]$Artifact=''
+)
+$ErrorActionPreference='Stop'
+$Repo = Split-Path -Parent $PSScriptRoot
+$Python = Get-Command python.exe -ErrorAction SilentlyContinue
+if (-not $Python -or $Python.Source -like '*WindowsApps*') {
+    $Python = Get-Command py.exe -ErrorAction Stop
+}
+$PathToPython = & $Python.Source -c "import sys; assert sys.version_info >= (3,10); print(sys.executable)"
+if ($LASTEXITCODE -ne 0) { throw 'Python 3.10+ required' }
+$Deploy = Join-Path $Repo 'deploy.py'
+$Params = @('-B','-X','utf8',$Deploy,'--target','windows',$Action)
+if ($Artifact) { $Params += @('--artifact',$Artifact) }
+& $PathToPython @Params
+if ($LASTEXITCODE -ne 0) { throw "Agent Weave $Action failed" }
+if ($Action -eq 'install') {
+    $Shell = New-Object -ComObject WScript.Shell
+    $Link = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Agent Weave.lnk'
+    $Shortcut = $Shell.CreateShortcut($Link)
+    if ((Test-Path -LiteralPath $Link) -and ($Shortcut.Arguments -notlike '*deploy.py*launch*')) {
+        throw 'Existing unrelated shortcut retained'
+    }
+    $Shortcut.TargetPath = Join-Path (Split-Path $PathToPython) 'pythonw.exe'
+    $Shortcut.Arguments = '-B -X utf8 "' + $Deploy + '" launch'
+    $Shortcut.WorkingDirectory = $Repo
+    $Shortcut.Save()
+}
