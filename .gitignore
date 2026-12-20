@@ -32,3 +32,14 @@ snapshot.json
 *.bak
 *.sqlite-*
 *.sqlite3*
+
+# Build products and local authentication
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.mobileprovision
+.env.*
+local.properties

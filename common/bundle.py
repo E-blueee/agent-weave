@@ -75,7 +75,7 @@ def renderer(a, system):
     row='"data-sidebar-row":c,"aria-expanded":h,onClick:g,onContextMenu:_'
     require(main.count(row)==1,'Sidebar hook')
     main=main.replace(row,row+',"data-project-keys":JSON.stringify(i.memberProjects.map(c1)),"data-memory-projects":JSON.stringify(i.memberProjects.map(m=>m.id)),onPointerDown:awStartProjectDrag')
-    main+=src('shared/project-drag.js')+src('shared/locale.js')+'\nwindow.awWorkspaceLanguage=awLanguage.locale;'
+    main+=src('shared/project-drag.js')+src('i18n/locale.js')+'\nwindow.awWorkspaceLanguage=awLanguage.locale;'
     main+=src('shared/picker.js')+src('shared/ui.js').replace('/*MEMORY_THEME*/',src('shared/memory.css'))
     main+=src('shared/quota.js').replace('/*QUOTA_THEME*/',src('shared/quota.css'))+src('ui/research.js')
     out={key:attach_chat(project_palette(main, system)).encode()}

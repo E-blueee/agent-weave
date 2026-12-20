@@ -1,0 +1,28 @@
+{
+  "memory": [
+    "common/services/engine.py",
+    "common/shared/ui.js"
+  ],
+  "quotas": [
+    "common/shared/quota.js"
+  ],
+  "project-files": [
+    "common/shared/folders",
+    "common/shared/reader.js"
+  ],
+  "project-chat": [
+    "common/chat"
+  ],
+  "monitor": [
+    "common/services/monitor.py"
+  ],
+  "goals": [
+    "common/ui/continuation.mjs"
+  ],
+  "devices": [
+    "common/shared/machines.js"
+  ],
+  "archive": [
+    "common/shared/archive.js"
+  ]
+}

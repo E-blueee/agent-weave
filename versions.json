@@ -1,0 +1,11 @@
+{
+  "channel": "public",
+  "upstream": "0.1.15",
+  "desktop": "0.1.3",
+  "desktopTargets": [
+    "linux",
+    "windows"
+  ],
+  "protocol": 1,
+  "android": null
+}

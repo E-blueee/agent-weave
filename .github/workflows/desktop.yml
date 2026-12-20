@@ -1,0 +1,58 @@
+name: Desktop compatibility
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  native:
+    name: Build and rollback on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 22
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Isolate test dependencies
+        if: hashFiles('tests/preview.py') != ''
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/checks" --ignore-scripts --no-audit --no-fund jsdom@30.1.0 typescript@6.0.3
+          echo "JSDOM=$RUNNER_TEMP/checks/node_modules/jsdom" >> "$GITHUB_ENV"
+          echo "TS=$RUNNER_TEMP/checks/node_modules/typescript" >> "$GITHUB_ENV"
+      - name: Check pinned upstream, integration, upgrade and rollback
+        run: python -B tests/desktop.py --download --digest native.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.os }}
+          path: native.json
+          retention-days: 2
+          if-no-files-found: error
+  parity:
+    name: Compare shared renderer and desktop code
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+      - run: cmp digest-ubuntu-latest/native.json digest-windows-latest/native.json
