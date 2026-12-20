@@ -57,7 +57,7 @@ Python 3.10+ with pythonw, Node.js 24, Git, curl.exe, 7-Zip
 .\install.ps1 -Action launch
 ~~~
 
-Shared UI and adapter tests used Linux assets. **Native Windows launch is still unverified.**
+[Automated checks](docs/maintenance.md) build and roll back both Linux and Windows packages. **Interactive startup on a physical Windows PC still needs verification.**
 
 </details>
 

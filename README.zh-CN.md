@@ -57,7 +57,7 @@ Python 3.8+、支持 FTS5 和 JSON1 的 SQLite、Node.js 24、Git、curl
 .\install.ps1 -Action launch
 ~~~
 
-已用 Linux 前端资源检查两端适配器。**尚未在 Windows 实机上验证启动。**
+[自动测试](docs/maintenance.zh-CN.md)在 Linux 与 Windows 上分别构建并验证回退。**Windows 实机上的交互式启动仍待验证。**
 
 </details>
 
