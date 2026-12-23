@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1254 1254" role="img" aria-labelledby="title description">
+  <title id="title">Agent Weave</title>
+  <desc id="description">Three pairs of tapered petals revolve around an open center. The whale faces the spectrum spark, the orange ray faces the three dots, and two hollow loops face each other.</desc>
+  <defs>
+    <clipPath id="gemini-trail-clip">
+      <path id="gemini-trail" d="M709 527
+        C790 607 824 712 801 814
+        C774.4 932 686 983 726 1063
+        C729 1069 725 1073 719 1069
+        C664 1032 588 1032 534 1069
+        C528 1073 524 1069 528 1063
+        C561 1011 564 950 528 893
+        C524 887 529 883 535 887
+        C607 928 751.5 815 751.5 635
+        C751.5 591 733.5 556 709 527 Z"/>
+    </clipPath>
+    <radialGradient id="gemini-red" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(713 802) rotate(-64) scale(230 153)">
+      <stop stop-color="#ff385b"/><stop offset=".04" stop-color="#ff385b"/>
+      <stop offset=".48" stop-color="#cf3baa" stop-opacity=".95"/>
+      <stop offset=".73" stop-color="#9d43e9" stop-opacity=".93"/>
+      <stop offset="1" stop-color="#405eff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gemini-coral" gradientUnits="userSpaceOnUse" cx="667" cy="858" r="133">
+      <stop stop-color="#ff4048"/><stop offset=".17" stop-color="#ff3b47" stop-opacity=".97"/>
+      <stop offset="1" stop-color="#ff712e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gemini-yellow" gradientUnits="userSpaceOnUse" cx="542" cy="899" r="149">
+      <stop stop-color="#ffc100"/><stop offset=".26" stop-color="#ffc100"/>
+      <stop offset="1" stop-color="#ffbf00" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gemini-green" gradientUnits="userSpaceOnUse" cx="520" cy="1056" r="153">
+      <stop stop-color="#08bd60"/><stop offset=".22" stop-color="#02bf56"/><stop offset=".62" stop-color="#04c05a" stop-opacity=".49"/>
+      <stop offset="1" stop-color="#08bd60" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gemini-blue" gradientUnits="userSpaceOnUse" cx="740" cy="1062" r="177">
+      <stop stop-color="#0093ff"/><stop offset=".27" stop-color="#0093ff"/><stop offset=".77" stop-color="#0093ff" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#0093ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect id="background" width="1254" height="1254" rx="285.5" fill="#fff"/>
+  <g id="mark" transform="translate(0 23)">
+    <path id="claude" fill="#FE7F34" transform="translate(1254 1208) rotate(180)" d="M754 647
+          C695 765 514 836 322 766
+          C266 745.58 214 782 214 832
+          C214 897 286 930 389 914
+          C564 886.81 720 782 754 647 Z"/>
+    <path id="deepseek" fill="#0094FE" transform="translate(1254 1208) rotate(180)" d="M729 527
+        C810 613 846 713 822 820
+        C811 869 789 906 774 938
+        C781 1016 735 1061 663 1071
+        Q655 1072 658 1064
+        C676 1018 642 1004 654 945
+        C603 954 583 920 538 955
+        Q529 962 531 950
+        C540 895 581 863 642 859
+        C703 855 770 747 770 635
+        C770 591 754 559 729 527 Z"/>
+    <path id="gpt" fill="#1DBE96" fill-rule="evenodd" d="M664 722
+        C514 811 410 709 270 679
+        C189 661.64 154 566 186 495
+        C218 424 305 409 384 436
+        Q395 439.76 395.8 451.5
+        C406 601 502 760 664 722 Z
+        M541 723
+        C474 693 404 620 367 554
+        Q361 543 360 533
+        L353 479 Q352 470 346 469
+        C299 458 246 471 224 513
+        C196 566.45 231 622 290 639
+        C385 662 465 712 541 723 Z"/>
+    <g transform="translate(20 0)">
+      <path id="qwen" fill="#803FFE" fill-rule="evenodd" d="M571 481
+        C715 408 825 486 1006 515 Q1009 515.5 1011 518
+        L1056.5 577 Q1058.7 580 1056.8 583.8 L1028.5 639.4 Q1026.8 642.6 1023.7 642.6
+        H984.5 Q982 642.6 980.8 644.7 L907.7 771 Q906 773.8 902 773.8 H830 Q827 773.8 827 771
+        C836 586 712 431 571 481 Z
+        M699 478
+        C766 481 837 520 899 546.3 Q905 548.8 911.5 548.8 H962 Q964 548.8 965.4 550.5
+        L993 583 Q994 584 993.2 585.5 L986 600 Q985 601.6 983.5 601.6 H956.5
+        Q952.8 601.6 951 604.8 L899.5 695.7 Q897.7 699 894 699 H866.7 Q864.3 699 864.3 696.5
+        L863.4 625 Q863.4 618 859 612 C822 553 767 503 699 478 Z"/>
+      <g id="gemini-sweep" clip-path="url(#gemini-trail-clip)">
+        <rect x="510" y="500" width="360" height="590" fill="#0094ff"/>
+        <rect x="510" y="500" width="360" height="590" fill="url(#gemini-red)"/>
+        <rect x="510" y="500" width="360" height="590" fill="url(#gemini-coral)"/>
+        <rect x="510" y="500" width="360" height="590" fill="url(#gemini-yellow)"/>
+        <rect x="510" y="500" width="360" height="590" fill="url(#gemini-green)"/>
+        <rect x="510" y="500" width="360" height="590" fill="url(#gemini-blue)"/>
+      </g>
+      <g id="more-models">
+        <path id="ellipsis" fill="#C2C5CD" d="M734 647
+            C675 765 494 836 302 766
+            C246 745.58 194 782 194 832
+            C194 897 266 930 369 914
+            C544 886.81 700 782 734 647 Z"/>
+        <g fill="#252525">
+          <circle cx="257.5" cy="837" r="15.2"/>
+          <circle cx="305" cy="837" r="15.2"/>
+          <circle cx="352.5" cy="837" r="15.2"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

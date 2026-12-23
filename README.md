@@ -1,4 +1,7 @@
-<h1 align="center">Agent Weave</h1>
+<h1 align="center">
+  <img src="docs/images/agent-weave.svg" width="96" height="96" alt=""><br>
+  Agent Weave
+</h1>
 
 <p align="center"><strong>Shared project memory for agents in T3 Code</strong></p>
 
