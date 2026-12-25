@@ -21,6 +21,21 @@ def smoke(src,platform):
         require=bundle.require
         app=bundle.Archive(ver/'resources/app.asar')
         server=bundle.Archive(ver/'resources/server.asar') if platform=='windows' else app
+        native = app.read('apps/desktop/dist-electron/main.cjs')
+        assert b'APP_BASE_NAME = "Agent Weave"' in native
+        assert b'V1_PROFILE_NAMES = ["T3 Code (Alpha)", "t3code"]' in native
+        assert b't3code-v2' in native and b'T3CODE_HOME' in native
+        client = 'apps/server/dist/client/'
+        assert b'<title>Agent Weave' in server.read(client + 'index.html')
+        assert json.loads(server.read(client + 'manifest.webmanifest'))['name'] == 'Agent Weave'
+        assert server.read(bundle.PREFIX + 'main-BhaM5q58.js').count(b'children:`Agent Weave`') >= 2
+        assert b'awOriginalMessage(e)' in server.read(bundle.PREFIX + 'diffRendering-DymrpUg7.js')
+        for locale in ('zh-DBzoIcac.js', 'en-Df6KyymK.js'):
+            data = server.read(bundle.PREFIX + locale)
+            assert b'Agent Weave' in data and b'T3 Code' not in data and b'T3 Connect' in data
+        if platform == 'linux':
+            assert 'Name=Agent Weave' in (ver / 't3code.desktop').read_text()
+            assert app.read('apps/desktop/prod-resources/icon.png') == (system.DIR / 'agent-weave.png').read_bytes()
         assert b'tpMemory' in app.read('apps/desktop/dist-electron/main.cjs')
         main=server.read(bundle.PREFIX+'main-BhaM5q58.js')
         assert all(tag in main for tag in [b'T3MachineStrip',b'WorkspaceArchive',b'window.T3FileReference',b'window.rxApp',b'awLanguage'])

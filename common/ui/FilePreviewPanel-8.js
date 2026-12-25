@@ -171,7 +171,7 @@ const T3DocBar=(()=>{
        const img=withImages?await sheet(notes):null;
        if(!ok()||raw!==root.querySelector('[data-tdr-office]')?.tdrReviewBytes||source!==latest.current.source)throw Error('对话或文档已变化，请核对后提交');
        const api=composer.current;
-       if(!api.submitDocReview)throw Error('当前窗口未加载批注提交模块，请重新打开 T3');
+       if(!api.submitDocReview)throw Error('当前窗口未加载批注提交模块，请重新打开 Agent Weave');
        await api.submitDocReview(thread,file,summary,img);
        notes.length=0;active=false;open=false;remember();notice('已提交给当前 Agent，任务结束后将刷新预览');
      }catch(err){notice(err?.message||'未确认提交，批注已保留')}

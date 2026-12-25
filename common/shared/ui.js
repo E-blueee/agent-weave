@@ -685,7 +685,7 @@
       main.append(
         muted(
           t(
-            "目录跟随 T3 名称。重新关联只改变记忆指向，请在 T3 同步更新工作路径。复制项目需要分配独立标识。",
+            "目录跟随 Agent Weave 名称。重新关联只改变记忆指向，请在 Agent Weave 同步更新工作路径。复制项目需要分配独立标识。",
           ),
         ),
       );
@@ -811,8 +811,8 @@
                 muted(
                   r.title +
                     pick(
-                      " · 仅表示 T3 正在处理对话，不代表后台进程状态",
-                      " · T3 is processing this thread. Background tasks may differ.",
+                      " · 仅表示 Agent Weave 正在处理对话，不代表后台进程状态",
+                      " · Agent Weave is processing this thread. Background tasks may differ.",
                     ),
                 ),
               ),

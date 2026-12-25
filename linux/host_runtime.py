@@ -16,6 +16,6 @@ def may_tag(path):
 
 def notify_experiment(notice):
     try:
-        subprocess.run(["/usr/bin/notify-send", "-a", "T3 实验监控", "--", "请核查实验", notice], timeout=1)
+        subprocess.run(["/usr/bin/notify-send", "-a", "Agent Weave 实验监控", "--", "请核查实验", notice], timeout=1)
     except (OSError, subprocess.TimeoutExpired):
         pass

@@ -5,6 +5,7 @@ from .shared.folders import project_palette
 from .chat import attach_chat, desktop_chat
 from .shared.workspace import workspace, style, PREFIX
 from .targets import target
+from .branding import brand_archive
 
 ROOT = Path(__file__).resolve().parent
 def sha(b):return hashlib.sha256(b).hexdigest()
@@ -107,11 +108,14 @@ def build(resources, out, system, *, desktop_prefix=b''):
         changes=desktop(a, system, desktop_prefix) if file=='app.asar' else {}
         if file == system.RENDERER:
             changes.update(renderer(a, system))
+        brand_archive(a, changes, desktop=file == 'app.asar', renderer=file == system.RENDERER)
         for name,b in changes.items():
-            if name.endswith('.css'):continue
+            if not name.endswith(('.js', '.cjs', '.mjs')):continue
             mode='commonjs' if name.endswith('.cjs') else 'module'
             proc=subprocess.run(['node','--input-type='+mode,'--check'],input=b,capture_output=True)
             require(proc.returncode==0,name+' '+proc.stderr[-550:].decode(errors='replace'))
+        if system.NAME == 'linux' and file == 'app.asar':
+            changes['apps/desktop/prod-resources/icon.png'] = (system.DIR / 'agent-weave.png').read_bytes()
         a.write(out/file,changes)
         print(system.NAME,file,len(changes),'verified')
     copy_services(out/'weave'/'services', system)

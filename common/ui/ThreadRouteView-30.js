@@ -374,7 +374,7 @@ function LocalGoalPanel(p){
      h('button',{type:'button','aria-pressed':!nativeChoice,onClick:()=>setNativeChoice(false),disabled:!!pending},'按轮执行'),
      h('button',{type:'button','aria-pressed':nativeChoice,onClick:()=>setNativeChoice(true),disabled:!!pending},'Codex 原生')),
    managed&&(editing||mode==='resume'||mode==='replace')&&h('div',{className:'lgu-rounds'},
-    h('div',null,h('strong',null,'T3 管理 · '+(p.model||'当前模型')),
+    h('div',null,h('strong',null,'Agent Weave 管理 · '+(p.model||'当前模型')),
      h('span',null,'最多执行')),
     h('div',{className:'lgu-choice',role:'group','aria-label':'最多执行轮数'},lgRoundOptions().map(n=>h('button',{key:n,type:'button','data-rounds':n,'aria-pressed':limit===n,disabled:!!pending||mode==='replace',onClick:()=>setLimit(n)},n+' 轮'))),
     h('p',null,'单项受阻时先推进其他可做的工作。需要你决定才能继续时暂停，可带答复继续。每轮消耗当前模型额度，完成或达到上限即停。')),

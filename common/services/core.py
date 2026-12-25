@@ -563,7 +563,7 @@ def export(c):
             items = [r for r in data if r["kind"] == k]
             if not items and not p.exists():
                 continue
-            s = "# " + k + "\n\n> 只读导出 · 请在 T3「记忆管理」中编辑。\n\n"
+            s = "# " + k + "\n\n> 只读导出 · 请在 Agent Weave「记忆管理」中编辑。\n\n"
             for r in items:
                 s += (
                     "## "

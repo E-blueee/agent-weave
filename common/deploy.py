@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .bundle import build, digest, require
 from .targets import ROOT, target
+from .branding import brand_linux_entry
 
 REPO = "https://github.com/E-blueee/agent-weave.git"
 
@@ -112,6 +113,8 @@ class Installation:
             output = Path(tmp) / "output"
             build(src / "resources", output, self.system, desktop_prefix=self.desktop_prefix)
             shutil.copytree(src, app, symlinks=True)
+            if self.system.NAME == "linux":
+                brand_linux_entry(app / "t3code.desktop")
             resources = app / "resources"
             for name in self.system.ARCHIVES:
                 os.replace(output / name, resources / name)

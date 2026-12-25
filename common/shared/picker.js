@@ -20,7 +20,7 @@
  const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB'
  const note=(t,cls='')=>h('div',{className:'xf-note '+cls},t)
  const safeQuery=async(atom,signal)=>{
-  const r=await vu(_,atom,{label:'T3 read reference',reportFailure:false,reportDefect:false,refresh:true,signal})
+  const r=await vu(_,atom,{label:'Agent Weave read reference',reportFailure:false,reportDefect:false,refresh:true,signal})
   if(r?._tag!=='Success')throw Error(awLanguage.pick('读取失败，请检查设备连接、项目路径和文件读取权限。','Check the device, project path and read access.'))
   return r.value
  }
@@ -152,7 +152,7 @@
   const denied=gi(machine||null,'filesystem:read')
   const connected=candidates.some(e=>e.environmentId===machine)&&online.includes(machine)
   const ready=connected&&permitted
-  const unavailable=!connected?awLanguage.pick('设备未连接。请确认来源电脑上的 T3 服务在线。','Make sure T3 is running on the source device.'):
+  const unavailable=!connected?awLanguage.pick('设备未连接。请确认来源电脑上的 Agent Weave 服务在线。','Make sure Agent Weave is running on the source device.'):
    denied?awLanguage.pick('需要该环境的文件读取权限。','Read access required.'):
    awLanguage.pick('正在确认文件读取权限。如果等待时间过长，请重新连接来源设备。','Checking read access. If this persists, reconnect the source device.')
   effect(()=>{const d=dialog.current;d.showModal();return ()=>d.close()},[])
@@ -165,7 +165,7 @@
       h('option',{value:''},ready&&!available.length?awLanguage.pick('没有可用项目','No projects available'):awLanguage.pick('选择项目','Choose project')),available.map(p=>h('option',{key:p.id,value:p.id},p.title+'  ·  '+p.workspaceRoot)))),
    ready&&project?h(Browser,{key:JSON.stringify([machine,pid,project.workspaceRoot]),project,source:envLabel(machine),target,editor,close}):
     h('div',{className:'xf-empty'},h('strong',null,!candidates.length?awLanguage.pick('还没有其他设备','No other devices'):!machine?awLanguage.pick('从其他设备引用文件','Reference a file from another device'):!ready?awLanguage.pick('当前无法读取此设备','Device unavailable'):awLanguage.pick('选择要浏览的项目','Choose a project to browse')),
-     note(!candidates.length?awLanguage.pick('请在 T3 设置的「环境」中添加另一台电脑，或在两台电脑上启用 T3 Connect。仅关联智能体无法浏览项目文件。','Add an environment in T3 settings or enable T3 Connect on both machines. Agent links alone do not grant file access.'):
+     note(!candidates.length?awLanguage.pick('请在 Agent Weave 设置的「环境」中添加另一台电脑，或在两台电脑上启用 T3 Connect。仅关联智能体无法浏览项目文件。','Add an environment in Agent Weave settings or enable T3 Connect on both machines. Agent links alone do not grant file access.'):
      machine&&!ready?unavailable:
      awLanguage.pick('按需读取你选择的文件，不同步整个目录。引用前请检查内容是否适合发送到当前对话。','Only selected files are read. Check the contents before sending them to this chat.'))))
  }
