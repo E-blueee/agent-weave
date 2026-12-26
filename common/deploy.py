@@ -97,13 +97,19 @@ class Installation:
         os.replace(tmp.name, self.state_file)
 
     def release(self, tag):
+        return self._resolve_release(tag)[0]
+
+    def _resolve_release(self, tag):
         require(isinstance(tag, str) and tag and Path(tag).name == tag and tag not in (".", ".."), "Missing release")
         app = self.releases / tag
         require(not app.is_symlink() and (app / self.system.EXE).is_file(), "Release missing")
         checks = json.loads((app / "checks.json").read_text(encoding="utf8"))
         for name in self.system.ARCHIVES:
             require(digest(app / "resources" / name) == checks[name], "Modified build: " + name)
-        return app
+        if self.system.NAME == "windows":
+            from windows.native_brand import executable
+            return app, executable(app, tag.rsplit("-", 1)[0])
+        return app, self.system.EXE
 
     def stage(self, src):
         require(shutil.which("node"), "Node 24 is required for syntax checks")
@@ -119,6 +125,9 @@ class Installation:
             shutil.copytree(src, app, symlinks=True)
             if self.system.NAME == "linux":
                 brand_linux_entry(app / "t3code.desktop")
+            elif self.system.NAME == "windows":
+                from windows.native_brand import prepare
+                prepare(app, version, self)
             resources = app / "resources"
             for name in self.system.ARCHIVES:
                 os.replace(output / name, resources / name)
@@ -180,7 +189,7 @@ class Installation:
                                (result["version"], result["channel"]))
 
     def launch(self, extra=()):
-        app = self.release(self.state().get("current"))
+        app, executable = self._resolve_release(self.state().get("current"))
         env = dict(os.environ, T3CODE_HOME=str(self.base / "t3"), T3CODE_DISABLE_AUTO_UPDATE="true",
                    TP_PYTHON=self.system.python_exe(), TP_SERVICE_DIR=str(app / "resources/weave/services"))
         env.pop("AW_DB", None)
@@ -189,7 +198,7 @@ class Installation:
         env["TP_RUNNING_BUILD"] = app.name
         env["TP_MOBILE_RELEASE"] = str(self.base / "mobile-update")
         env["TP_AGENT_QUOTA_DIR"] = tempfile.mkdtemp(prefix=".agent-quotas-", dir=self.base)
-        subprocess.Popen([str(app / self.system.EXE), *extra], cwd=app, env=env)
+        subprocess.Popen([str(app / executable), *extra], cwd=app, env=env)
         if not (self.base / "check-updates").is_file():
             return
         subprocess.Popen(self.command("notify"), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,

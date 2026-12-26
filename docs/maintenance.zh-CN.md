@@ -38,6 +38,21 @@ python -B tools/version.py set 0.3.1 --target all
 
 Windows 示例为 `.\install.ps1 -Action restore-backup -Snapshot ID -Destination C:\Recovery\NewFolder`。手动执行 `cleanup` 前先查看 `cleanup-preview`。
 
+## 可选的 Windows 程序名称和图标
+
+首次安装默认使用保留上游签名的程序。要让 Windows 原生界面显示 Agent Weave 的程序名称、版本和图标，可以在仓库根目录执行以下命令。生成的 `Agent Weave.exe` **没有数字签名**，Windows 可能提示未知发布者。上游签名程序仍保留在构建目录中。
+
+~~~powershell
+npm ci --ignore-scripts --prefix windows/branding
+$env:AW_WINDOWS_NATIVE = '1'
+.\install.ps1 -Action install
+Remove-Item Env:\AW_WINDOWS_NATIVE
+~~~
+
+后续安装默认沿用当前构建的选择。切换检出目录或依赖锁文件变化后，请重新运行上述 npm 命令。要恢复上游程序，用同样的安装命令并将变量设为 0，或回退到使用上游程序的构建。已有独立打包脚本的便携版请先核对脚本的设置。原生资源打包固定校验上游 EXE 摘要，更换 Electron 运行时时须重新核对资源布局和摘要。
+
+要在完整桌面测试中覆盖 Windows 原生打包，先将 `windows/branding/package*.json` 复制到仓库外的独立空目录。在该目录运行 `npm ci --ignore-scripts`，将 `AW_BRANDING_DEPS` 设为该目录的绝对路径，设置 `AW_TEST_WINDOWS_NATIVE=1`，再按[双端开发规则](development.zh-CN.md)运行测试。测试使用临时构建验证新旧程序选择、回滚和损坏文件拒绝。
+
 ## 更新与迁移
 
 桌面更新仅接受干净的官方 Git 检出。切换渠道时，目标分支必须已支持两个渠道。版本回退只改变下一次启动的构建，源码分支保持不变。旧版本仍在运行时，请正常退出后再启动。

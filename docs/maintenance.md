@@ -38,6 +38,21 @@ Git tracks source. Preserve local work before switching checkouts. The installer
 
 On Windows, use `.\install.ps1 -Action restore-backup -Snapshot ID -Destination C:\Recovery\NewFolder`. Check `cleanup-preview` before running `cleanup` manually.
 
+## Optional Windows name, version and icon
+
+New installations use the signed upstream runtime by default. To build a separate **unsigned** Agent Weave.exe with native Windows branding, run these commands in the checkout. Windows may report an unknown publisher. The signed upstream executable remains available in the release directory.
+
+~~~powershell
+npm ci --ignore-scripts --prefix windows/branding
+$env:AW_WINDOWS_NATIVE = '1'
+.\install.ps1 -Action install
+Remove-Item Env:\AW_WINDOWS_NATIVE
+~~~
+
+Subsequent builds inherit the selected build's choice. Repeat npm ci after changing checkouts or lockfiles. To restore the signed runtime, use 0 for the install or roll back to a signed build. Existing portable packaging scripts can supply their own branded runtime. Review those scripts separately. The packager pins the upstream EXE digest. Recheck the PE resource layout and digest when upgrading Electron.
+
+To enable native packaging in the Windows desktop tests, copy `windows/branding/package*.json` to an empty directory outside the checkout. Run `npm ci --ignore-scripts` there, set `AW_BRANDING_DEPS` to its absolute path and set `AW_TEST_WINDOWS_NATIVE=1` before running the desktop suite. Temporary builds exercise executable selection, rollback and rejection of damaged files.
+
 ## Channels and migration
 
 Online updates require a clean official Git checkout. A channel switch requires a target branch that supports both channels. Rolling back selects the previous build for the next launch and keeps the source branch unchanged. Exit the running client normally before relaunching.

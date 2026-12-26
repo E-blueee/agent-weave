@@ -36,6 +36,13 @@
     "common/shared/update-panel.js",
     "common/shared/update-panel.css"
   ],
+  "windows-native-branding": [
+    "windows/native_brand.py",
+    "windows/branding/build.mjs",
+    "windows/agent-weave.ico",
+    "common/deploy.py",
+    "test_build.py"
+  ],
   "markdown-review": [
     "common/ui/FilePreviewPanel-8.js"
   ],

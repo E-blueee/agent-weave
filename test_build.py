@@ -1,6 +1,7 @@
 """Use extracted official x64 application directories, never an active profile."""
 import os, sys, tempfile, subprocess, json, struct
 from pathlib import Path
+from unittest.mock import patch
 from common import bundle
 from common.deploy import Installation
 from common.targets import ROOT, target
@@ -78,13 +79,45 @@ def check_windows_portable(src, system, out):
     print("PASS Windows portable profile layout and browser integration")
 
 
+def check_native_branding(deploy, src, first):
+    from windows.native_brand import EXE, NAME, META
+    second = deploy.state()['current']
+    folder = deploy.release(second)
+    info = json.loads((folder / META).read_text(encoding='utf8'))
+    assert info['images'] == 7 and info['signed'] is False
+    assert info['original'] == bundle.digest(src / EXE) == bundle.digest(folder / EXE)
+    assert info['icon'] == bundle.digest(deploy.system.DIR / 'agent-weave.ico')
+    assert info['executable'] != info['original']
+    assert not (src / NAME).exists()
+    runtime = subprocess.check_output([folder / NAME, '--version'], cwd=folder,
+        env=dict(os.environ, ELECTRON_RUN_AS_NODE='1'), timeout=15)
+    assert runtime.strip().startswith(b'v24.')
+    for tag, name in ((second, NAME), (first, EXE)):
+        with patch('common.deploy.subprocess.Popen') as spawn:
+            deploy.launch(['--test'])
+            assert spawn.call_args.args[0] == [str(deploy.releases / tag / name), '--test']
+        if tag == second:
+            deploy.rollback()
+    with (folder / NAME).open('ab') as exe:
+        exe.write(b'corrupt')
+    try:
+        deploy.rollback()
+    except ValueError as error:
+        assert 'Native package mismatch' in str(error)
+    else:
+        raise AssertionError('Modified executable accepted')
+    assert deploy.state()['current'] == first
+    print('PASS native Windows branding, runtime, launcher, rollback and damaged executable')
+
+
 def smoke(src,platform):
     system=target(platform)
     with tempfile.TemporaryDirectory() as folder:
         root=Path(folder)
         deploy=Installation(system, root)
         deploy.releases.mkdir()
-        deploy.stage(src)
+        with patch.dict(os.environ, AW_WINDOWS_NATIVE='0'):
+            deploy.stage(src)
         first=deploy.state()['current']
         ver=deploy.release(first)
         if target().NAME == platform:
@@ -147,9 +180,14 @@ def smoke(src,platform):
                        input=json.dumps([main.decode(),hooks.decode()]).encode(),check=True,timeout=15)
         runtime=server.read('apps/server/dist/runtimeLayer-C_f5DgFI.mjs')
         assert all(tag in runtime for tag in [b'lgInstallWorker',b'portableHint',b'localMemoryEffect'])
-        deploy.stage(src)
+        branded = platform == 'windows' and sys.platform == 'win32' and os.getenv('AW_TEST_WINDOWS_NATIVE') == '1'
+        with patch.dict(os.environ, AW_WINDOWS_NATIVE='1' if branded else '0'):
+            deploy.stage(src)
         assert deploy.state()['current']!=first
-        deploy.rollback()
+        if branded:
+            check_native_branding(deploy, src, first)
+        else:
+            deploy.rollback()
         assert deploy.status()['current']==first
         damaged=root/'damaged'
         (damaged/'resources').mkdir(parents=True)
