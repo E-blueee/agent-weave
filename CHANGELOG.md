@@ -1,5 +1,10 @@
 # Changes
 
+## Android 0.3.0 p16
+
+- Android 使用 AgentWeave 名称和蜘蛛图标，覆盖桌面、快捷方式、开屏和应用内标志。可从 p15 直接升级，桌面版保持不变。
+- Android now uses the AgentWeave name and spider icon in the launcher, shortcuts, splash screen and app. Install over p15 to keep pairings. The desktop release is unchanged.
+
 ## 0.3.0
 
 - 在 Windows 和 Linux 的项目侧栏拖动对话，或在 Android 的项目视图长按对话选择上移或下移。已配对的设备通过对话所属电脑同步顺序，重新连接后也能看到。旧桌面端已有的手动排序会在该组尚未设置共享顺序时导入。
