@@ -5,7 +5,7 @@
 
 <p align="center"><strong>为 T3 Code 加入跨智能体的项目记忆</strong></p>
 
-[English](https://github.com/E-blueee/agent-weave/blob/main/README.md) · [安装](#安装) · [功能图解](#功能图解) · [配置指南](docs/setup.zh-CN.md) · [隐私](#隐私) · [更新与回退](#更新与回退)
+[English](https://github.com/E-blueee/agent-weave/blob/main/README.md) · [安装](#安装) · [功能图解](#功能图解) · [配置指南](docs/setup.zh-CN.md) · [隐私](#隐私) · [更新与回退](#更新与回退) · [双端开发规则](docs/development.zh-CN.md)
 
 在 T3 里切换智能体后，你还能翻到完整对话，接手的模型却可能漏掉关键细节。Agent Weave 把**关键决定、验证结果和下一步任务**保存在项目里。发送前，你可以先看哪些记录会随问题一起交给它。
 

@@ -1,6 +1,6 @@
 # 同时维护两端桌面版
 
-[English](maintenance.md) · [版本表](../versions.json) · [功能入口](../common/features/catalog.json) · [版本记录](../CHANGELOG.md)
+[English](maintenance.md) · [双端开发规则](development.zh-CN.md) · [版本表](../versions.json) · [功能入口](../common/features/catalog.json) · [版本记录](../CHANGELOG.md)
 
 在 `dev` 开发。共用逻辑放在 `common/shared`，界面放在 `common/ui`，翻译放在 `common/i18n`，通信约定放在 `common/protocol`。系统适配分别放在 `linux`、`windows`。[Android 源码和签名发布说明](../mobile/android/README.md)随桌面源码维护。用户的登录信息、私有适配和签名密钥只保存在本机。
 

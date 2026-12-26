@@ -1,6 +1,6 @@
 # Maintaining both desktop builds
 
-[中文版](maintenance.zh-CN.md) · [Versions](../versions.json) · [Feature map](../common/features/catalog.json) · [Changes](../CHANGELOG.md)
+[中文版](maintenance.zh-CN.md) · [Linux and Windows development guide (中文)](development.zh-CN.md) · [Versions](../versions.json) · [Feature map](../common/features/catalog.json) · [Changes](../CHANGELOG.md)
 
 Develop on `dev`. Put reusable logic in `common/shared`, interface changes in `common/ui`, translations in `common/i18n`, and client contracts in `common/protocol`. Keep host integration in `linux` and `windows`. The [Android source and signing guide](../mobile/android/README.md) live in this repository. Credentials, local integrations and signing keys stay on the user's machine.
 
