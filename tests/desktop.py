@@ -28,7 +28,11 @@ def check(source, platform):
         for name in paths:
             assert (ROOT/name).exists() and ROOT in (ROOT/name).resolve().parents, name
     run(sys.executable,'-B','test_portable.py')
+    run(sys.executable, '-B', 'tools/version.py', 'check')
+    for suite in ('version', 'snapshots', 'retention'):
+        run(sys.executable, '-B', f'tests/{suite}.py')
     if platform == 'linux':
+        run(sys.executable, '-B', 'tests/android_cache.py')
         run(sys.executable, '-B', 'tests/managed.py')
         run(sys.executable, '-B', 'tests/release_source.py')
         run(sys.executable, '-B', 'tools/test_gallery.py')

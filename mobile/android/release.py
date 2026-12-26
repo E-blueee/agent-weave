@@ -5,41 +5,26 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import zipfile
 
 REPO = "E-blueee/agent-weave"
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_ASSET = 'assets/agent-weave-source.txt'
+sys.path.insert(0, str(ROOT))
+from tools.version import order, require, wire_version
 
 
 def output(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
-def require(ok, message):
-    if not ok:
-        raise ValueError(message)
-
-
-def wire_version(spec):
-    """Keep the build suffix expected by the p11–p14 update clients."""
-    version, build = spec['version'], spec['build']
-    number = r'(?:0|[1-9][0-9]*)'
-    require(type(build) is int and 0 < build < 10**9 and isinstance(version, str) and
-            re.fullmatch(rf'{number}\.{number}\.{number}(?:-dev\.{number}|-p{build})?', version),
-            'Build/version mismatch')
-    suffix = f'-p{build}'
-    if version.endswith(suffix):
-        return version
-    require(build > 14, 'New Android builds must upgrade p14')
-    return version + suffix
-
-
 def android_spec():
     versions = json.loads((ROOT/'versions.json').read_text(encoding='utf8'))
     spec = versions['androidSource']
     wire_version(spec)
-    require(spec['protocol'] == versions['protocol'], 'Incompatible mobile protocol')
+    require(type(spec['protocol']) is int and type(versions['protocol']) is int
+            and spec['protocol'] == versions['protocol'], 'Incompatible mobile protocol')
     return spec
 
 
@@ -69,9 +54,16 @@ def publish_target(apk, tag):
     refs = json.loads(output('gh','api',f'repos/{REPO}/git/matching-refs/tags/android-'))
     require(isinstance(refs, list), 'Unable to verify Android tags')
     build = int(tag.rsplit('-p', 1)[1])
+    version = tag[len('android-'):].rsplit('-p', 1)[0]
     for row in refs:
-        match = re.fullmatch(r'refs/tags/android-\d+\.\d+\.\d+(?:-dev\.\d+)?-p(\d+)', row['ref'])
-        require(not match or int(match[1]) < build, 'Increase the Android build above all published builds')
+        match = re.fullmatch(r'refs/tags/android-([0-9]+\.[0-9]+\.[0-9]+(?:-dev\.[0-9]+)?)-p([0-9]+)', row['ref'])
+        if not match:
+            continue
+        prior, previous = match[1], int(match[2])
+        require(previous < build, 'Increase the Android build above all published builds')
+        # A stable hotfix can ship after a preview of the next feature release.
+        if previous > 14 and (branch == 'dev' or '-dev.' not in prior):
+            require(order(version) >= order(prior), 'Android version would decrease')
     return commit
 
 
@@ -122,6 +114,7 @@ def main():
     print(content.strip())
     if not args.publish:
         return
+    require(spec['build'] > 14, 'Legacy Android packages cannot be republished')
     require(args.notes and args.notes.is_file(),'Provide public release notes')
     tag = 'android-' + wire_version(spec)
     preview = '-dev.' in tag

@@ -29,3 +29,9 @@ The update feed keeps the `-pN` suffix for p11–p14. For example, version `0.3.
 手机显示 `version`，Android 按 `build` 判断是否升级。正式版和预发布版共用递增的构建号。比如 `0.3.0` 第 15 次构建使用标签 `android-0.3.0-p15` 和文件 `agent_weave-0.3.0-p15-arm64.apk`，保证 p14 可识别。旧版名已有 `-pN` 时不重复追加。
 
 `release.py` 默认只做离线校验并生成摘要。经批准发布时追加 `--publish --notes 发布说明.md`。签名 APK 内记录的提交、本地干净检出和公开分支最新提交必须一致。正式版取 `main`，带 `-dev.` 的版本取 `dev` 并标记为预发布，供手动安装。已有标签不能复用。上传后核对匿名下载与摘要。不要上传密钥、个人配置或用户数据。
+
+## Linux build cache maintenance / Linux 构建缓存清理
+
+Run `python3 -B tools/android_cache.py` to preview disposable files under `~/.cache/t3-android-preview/tmp`. A weekly user timer can run the same command with `--apply`. Only recognized Metro entries, Node compile caches and Kotlin daemon logs untouched for 30 days qualify. A busy or locked workspace is skipped. To coordinate with scheduled cleanup, builds can hold a shared lock with `flock -s "$HOME/.cache/t3-android-preview" your-build-command`.
+
+运行 `python3 -B tools/android_cache.py` 预览，用户级定时任务可每周追加 `--apply` 执行清理。只处理上述临时目录中至少 30 天未读写的 Metro 缓存、Node 编译缓存和 Kotlin 守护进程日志。检测到构建占用或目录上锁时会跳过。SDK、Gradle 依赖、源码、签名材料、APK 和模拟器数据均保留。

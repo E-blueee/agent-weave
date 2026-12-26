@@ -14,6 +14,7 @@ from pathlib import Path
 from .bundle import build, digest, require
 from .targets import ROOT, target
 from .branding import brand_linux_entry
+from . import maintenance
 
 REPO = "https://github.com/E-blueee/agent-weave.git"
 
@@ -106,7 +107,9 @@ class Installation:
 
     def stage(self, src):
         require(shutil.which("node"), "Node 24 is required for syntax checks")
-        ver = (ROOT / "VERSION").read_text().strip() + "-" + uuid.uuid4().hex[:10]
+        version = json.loads((ROOT / "versions.json").read_text(encoding="utf8"))["desktop"]
+        require(version == (ROOT / "VERSION").read_text().strip(), "Version manifest mismatch")
+        ver = version + "-" + uuid.uuid4().hex[:10]
         require(Path(ver).name == ver, "Invalid version")
         source = {"platform": self.system.NAME, "commit": source_revision()}
         with tempfile.TemporaryDirectory(dir=self.releases) as tmp:
@@ -123,10 +126,19 @@ class Installation:
             checks = {k: digest(resources / k) for k in self.system.ARCHIVES}
             (app / "checks.json").write_text(json.dumps(checks))
             (app / "source.json").write_text(json.dumps(source), encoding="utf8")
+            from .retention import record
+            record(self, app, ver)
             app.rename(self.releases / ver)
         self.release(ver)
         self.store({"current": ver, "previous": self.state().get("current")})
         print("Ready for the next launch:", ver)
+        # A cleanup failure must not roll back a successfully staged build.
+        try:
+            report = maintenance.run(self, "cleanup")
+            if report["removed"]:
+                print("Retired", len(report["removed"]), "old builds")
+        except Exception as exc:
+            print("Cleanup deferred", type(exc).__name__, file=sys.stderr)
 
     def rollback(self, *, quiet=False):
         info = self.state()
@@ -187,10 +199,12 @@ class Installation:
 def main(installation=None):
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["notify", "install", "launch", "rollback", "status", "update", "check", "sync-mobile",
+    parser.add_argument("action", choices=[*maintenance.ACTIONS, "notify", "install", "launch", "rollback", "status", "update", "check", "sync-mobile",
                                        "panel-status", "panel-check", "panel-check-main", "panel-check-dev",
                                        "panel-install", "panel-rollback"])
     parser.add_argument("--expected")
+    parser.add_argument("--snapshot", help="Snapshot ID from backup-list")
+    parser.add_argument("--destination", type=Path, help="Restore into a new directory")
     parser.add_argument("--artifact", type=Path, help="Local official installer, or pinned APK for sync-mobile")
     parser.add_argument("--target", choices=["linux", "windows"])
     argv = sys.argv[1:]
@@ -203,11 +217,21 @@ def main(installation=None):
     if args.target and args.target != app.system.NAME:
         parser.error("Installer does not match the host operating system")
     app.check_host()
-    if args.action.startswith("panel-"):
+    if args.action in maintenance.ACTIONS:
+        with maintenance.guard(app):
+            result = maintenance.run(app, args.action, args.snapshot, args.destination)
+        print(json.dumps(result, indent=2))
+    elif args.action.startswith("panel-"):
         from .updates import respond
         respond(app, args.action, args.expected)
     elif args.action == "install":
-        app.stage(app.original(args.artifact))
+        from tools.version import validate
+        spec = json.loads((ROOT/"versions.json").read_text(encoding="utf8"))
+        validate(spec, (ROOT/"VERSION").read_text(encoding="utf8"))
+        src = app.original(args.artifact)
+        with maintenance.guard(app):
+            maintenance.before_install(app, spec['desktop'])
+            app.stage(src)
     elif args.action == "sync-mobile":
         from .protocol.distribute import sync
         sync(app.base, json.loads((ROOT/"versions.json").read_text(encoding="utf8")), args.artifact)
@@ -216,8 +240,11 @@ def main(installation=None):
     elif args.action in ("check", "update"):
         app.update(check_only=args.action == "check")
     elif args.action == "launch":
-        app.launch(extra)
+        with maintenance.guard(app):
+            app.launch(extra)
+        maintenance.on_launch(app)
     elif args.action == "rollback":
-        app.rollback()
+        with maintenance.guard(app):
+            app.rollback()
     else:
         app.notify()

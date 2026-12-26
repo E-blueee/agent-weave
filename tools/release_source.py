@@ -3,11 +3,12 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from tools.version import SEMVER, compare, from_git, order, validate
 
 
 def prepare(out):
@@ -19,11 +20,18 @@ def prepare(out):
         raise ValueError('Unexpected checkout')
     version = git('show', rev + ':VERSION').decode().strip()
     spec = json.loads(git('show', rev + ':versions.json'))
-    if spec['desktop'] != version or spec['channel'] != 'public':
-        raise ValueError('Version metadata mismatch')
-    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
+    validate(spec, version)
+    if not order(version)[3]:
         print('Skipping development version', version)
         return
+    if os.environ.get('BEFORE'):
+        previous = from_git(ROOT, os.environ['BEFORE'])
+        compare(previous, spec)
+        if previous['desktop'] == version:
+            raise ValueError('Stable version was not advanced')
+    for tag in git('tag', '--list', 'v*').decode().splitlines():
+        if SEMVER.fullmatch(tag[1:]) and order(tag[1:])[3] and order(tag[1:]) >= order(version):
+            raise ValueError('Release version must exceed existing stable tags')
     note = git('show', rev + ':CHANGELOG.md').decode().split('\n## ', 2)[1]
     title, _, body = note.partition('\n')
     if title.strip() != version or not body.strip():

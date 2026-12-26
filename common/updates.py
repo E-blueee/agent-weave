@@ -169,9 +169,11 @@ def perform(app, action, expected):
                 expected = f'{channel}:{channel}:{expected}'
             need(expected and re.fullmatch('(main|dev):(main|dev):[0-9a-f]{40}', expected), 'changed')
             return check(app, expected, expected.split(':')[1])
-        need(action == 'panel-rollback' and expected and app.state().get('previous') == expected, 'changed')
-        app.rollback(quiet=True)
-        return status(app)
+        from .maintenance import guard
+        with guard(app):
+            need(action == 'panel-rollback' and expected and app.state().get('previous') == expected, 'changed')
+            app.rollback(quiet=True)
+            return status(app)
 
 
 def respond(app, action, expected):

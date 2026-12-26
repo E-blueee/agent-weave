@@ -109,6 +109,14 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(release, 'ROOT', Path(tm
         newer = json.dumps([{'ref': 'refs/tags/android-0.3.0-dev.1-p15'}])
         with patch.object(release, 'output', side_effect=[revision, newer]):
             rejected(release.publish_target, apk, 'android-0.3.0-p15')
+        stable = json.dumps([{'ref': 'refs/tags/android-0.3.2-p16'}])
+        with patch.object(release, 'output', side_effect=[revision, stable]):
+            rejected(release.publish_target, apk, 'android-0.3.1-p17')
+        preview = json.dumps([{'ref': 'refs/tags/android-0.4.0-dev.1-p16'}])
+        with patch.object(release, 'output', side_effect=[revision, preview]):
+            assert release.publish_target(apk, 'android-0.3.1-p17') == revision
+        with patch.object(release, 'output', side_effect=[revision, preview]):
+            rejected(release.publish_target, apk, 'android-0.4.0-dev.1-p15')
         with patch.object(release, 'output', side_effect=[revision, '[]']) as calls:
             assert release.publish_target(apk, tag) == revision
             assert calls.call_args_list[0].args[2] == 'repos/E-blueee/agent-weave/commits/main'

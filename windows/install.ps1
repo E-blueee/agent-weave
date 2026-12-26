@@ -1,8 +1,12 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('install','launch','status','check','update','rollback','sync-mobile')]
+    [ValidateSet('install','launch','status','check','update','rollback','sync-mobile',
+                 'backup','backup-list','backup-migration','verify-backup','restore-backup',
+                 'accept-migration','cleanup-preview','cleanup','maintenance')]
     [string]$Action='install',
-    [string]$Artifact=''
+    [string]$Artifact='',
+    [string]$Snapshot='',
+    [string]$Destination=''
 )
 $ErrorActionPreference='Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
@@ -21,6 +25,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Python 3.10+ required' }
 $Deploy = Join-Path $Repo 'deploy.py'
 $Params = @('-B','-X','utf8',$Deploy,'--target','windows',$Action)
 if ($Artifact) { $Params += @('--artifact',$Artifact) }
+if ($Snapshot) { $Params += @('--snapshot',$Snapshot) }
+if ($Destination) { $Params += @('--destination',$Destination) }
 & $PathToPython @Params
 if ($LASTEXITCODE -ne 0) { throw "Agent Weave $Action failed" }
 if ($Action -eq 'install' -and -not $Portable) {

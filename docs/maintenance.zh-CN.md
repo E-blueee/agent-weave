@@ -4,12 +4,39 @@
 
 在 `dev` 开发。共用逻辑放在 `common/shared`，界面放在 `common/ui`，翻译放在 `common/i18n`，通信约定放在 `common/protocol`。系统适配分别放在 `linux`、`windows`。[Android 源码和签名发布说明](../mobile/android/README.md)随桌面源码维护。用户的登录信息、私有适配和签名密钥只保存在本机。
 
-## 版本和发布
+## 版本决策与发布
 
-1. 在 [versions.json](../versions.json) 中维护桌面版本和 Android 构建信息。`VERSION` 是桌面版本的兼容副本，持续集成会核对两者。开发版使用 `X.Y.Z-dev.N`。准备正式发布时，更新为 `X.Y.Z`，同步更新两个 README 和变更记录。Android 可以独立发版，构建号必须递增。
-2. 使用 Node.js 24，将 jsdom@30.1.0 与 typescript@6.0.3 安装到仓库外的临时目录。将环境变量 `JSDOM`、`TS` 分别指向两个包的目录。在目标平台执行 `python -B tests/desktop.py --download`，也可将 `--download` 换为 `--source PATH` 复用未修改的官方解包目录。
-3. 推送到 `dev` 后，在 [Actions](https://github.com/E-blueee/agent-weave/actions/workflows/desktop.yml) 核对双端构建、回滚和共享代码比对。另行验证真实桌面交互。审查变更、敏感信息和许可后，再将通过验证的提交快进到 `main`。
-4. 公开仓库的 `main` 收到新正式版本号后，工作流会在双端验证通过时打包补丁源码，回读草稿资产核验 SHA-256，再发布版本标签。桌面安装器仍从上游下载经校验的基础程序。Android 在受信任的机器上签名，独立校验和发布，仓库不存放签名密钥。
+[versions.json](../versions.json) 是版本表，`VERSION` 只兼容旧安装器。Windows、Linux 共用桌面版号，日常提交用 Git 提交号区分。只有决定交付新测试包时才增加 `-dev.N`。兼容修复递增补丁号，兼容功能递增次版本号，破坏兼容性时递增主版本号。发布前由维护者确定版本、范围和时间。
+
+```sh
+python -B tools/version.py check --base origin/main
+python -B tools/version.py suggest
+python -B tools/version.py suggest --target android
+python -B tools/version.py set 0.3.0 --target all
+```
+
+最后一条只预览。首次统一正式版计划为 `0.3.0`，Android 从 `2.5.0-p14` 过渡时构建号至少为 15，旧手机仍能识别标签里的 `-p15`。单独修复可选 `--target desktop` 或 `--target android`。确认后给 `set` 加 `--approve` 才写文件。`sync` 同样默认预览，仅用于从版本表修复兼容副本。复核差异并更新两份 README 和变更记录。
+
+1. 使用 Node.js 24，将 jsdom@30.1.0 与 typescript@6.0.3 装到仓库外。将 `JSDOM`、`TS` 分别指向两个包的目录。执行 `python -B tests/desktop.py --download`，也可将 `--download` 换为 `--source PATH` 复用未修改的上游解包目录。
+2. 推送到 `dev`，在 [Actions](https://github.com/E-blueee/agent-weave/actions/workflows/desktop.yml) 核对版本、两端构建、回滚和共享代码比对。另行验证真实桌面交互。审查变更、隐私和许可后，才能将正式版提交快进到 `main`。
+3. 普通推送只做检查。正式发布时，在 `main` 手动运行 Desktop compatibility，填写与版本表一致的 `release_version`，例如 `0.3.0`，留空只测试。工作流核对标签、发布说明、双端构建及草稿文件 SHA-256，发布桌面补丁源码。Android 需在可信机器单独签名、验证并显式发布。
+
+## 数据备份与空间管理
+
+源码由 Git 管理。切换源码前先保存本地独有修改。桌面端在已有安装升级前备份数据，并在启动后后台检查当日备份。长期开机的 Linux 可用用户定时器运行 `./install.sh maintenance`。仅在外部定时器生效后，在数据根目录创建空文件 `maintenance-timer` 跳过启动检查，停用定时器时删除该标记。
+
+- `snapshots-v1` 仅在本机保存聊天数据库、附件、应用设置、配对相关数据、项目上下文、记忆及监控数据。SQLite 使用在线备份，每份快照可独立恢复，按 128 KiB 分块压缩去重。最近七个自然日每天留最后一份，跨主版本升级前额外保护一份。手动迁移前运行 `backup-migration`。快照可能含私密信息，请保护数据目录。工作区源码、系统密钥环、外部账号目录和整机灾备需另行管理。
+- `backup` 创建备份，`backup-list` 列出恢复点。`verify-backup` 校验最新备份，可指定 ID。`restore-backup` 仅写入新目录，先核对恢复内容，再在客户端退出后处理实际迁移。迁移验证成功后先运行 `backup`，再用 `accept-migration --snapshot ID` 解除旧快照保护。
+- 安装成功及定期维护时保留当前版、上一版和使用中的构建。只清理安装器登记且整树校验通过的旧构建。进程状态不明、旧版未登记或内容有变化时保留。Windows 需在安装器使用的 Python 环境安装 `psutil` 才能自动清理。Android 构建机可每周运行 `python3 -B tools/android_cache.py --apply`，仅清理闲置超过 30 天的指定临时缓存，去掉 `--apply` 可预览。
+
+```sh
+./install.sh cleanup-preview
+./install.sh backup-list
+./install.sh verify-backup --snapshot ID
+./install.sh restore-backup --snapshot ID --destination /path/to/new-folder
+```
+
+Windows 示例为 `.\install.ps1 -Action restore-backup -Snapshot ID -Destination C:\Recovery\NewFolder`。手动执行 `cleanup` 前先查看 `cleanup-preview`。
 
 ## 更新与迁移
 

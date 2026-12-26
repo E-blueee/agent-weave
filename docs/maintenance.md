@@ -4,12 +4,39 @@
 
 Develop on `dev`. Put reusable logic in `common/shared`, interface changes in `common/ui`, translations in `common/i18n`, and client contracts in `common/protocol`. Keep host integration in `linux` and `windows`. The [Android source and signing guide](../mobile/android/README.md) live in this repository. Credentials, local integrations and signing keys stay on the user's machine.
 
-## Versions and releases
+## Version decisions and releases
 
-1. Maintain desktop and Android metadata in [versions.json](../versions.json). CI checks that the compatibility file `VERSION` mirrors the desktop version. Use `X.Y.Z-dev.N` for development. For a stable release, bump to `X.Y.Z` and update both READMEs and the change log. Android can ship independently with an increasing build number.
-2. Use Node.js 24. Install jsdom@30.1.0 and typescript@6.0.3 outside the checkout and point `JSDOM` and `TS` at the respective package directories. Run `python -B tests/desktop.py --download` on the target host or replace `--download` with `--source PATH` to reuse an unmodified upstream extraction.
-3. Push to `dev` and check both native builds, rollback tests and shared output parity in [Actions](https://github.com/E-blueee/agent-weave/actions/workflows/desktop.yml). Verify desktop interactions separately. Review the changes, privacy and licensing before fast-forwarding `main` to a verified commit.
-4. A new stable version on the public `main` branch triggers patch source packaging after parity passes. The workflow downloads the draft assets and checks SHA-256 before publishing. Desktop installers fetch and verify the upstream app. Sign and verify Android releases separately on a trusted machine. Keep keys out of Git.
+[versions.json](../versions.json) owns the versions. The compatibility file `VERSION` mirrors the shared Windows and Linux version. Use commit IDs for routine changes. Increment `-dev.N` for a new test build. Increment the patch for compatible fixes, the minor for compatible features, and the major for breaking changes. Maintainers choose the version, scope and release date.
+
+```sh
+python -B tools/version.py check --base origin/main
+python -B tools/version.py suggest
+python -B tools/version.py suggest --target android
+python -B tools/version.py set 0.3.0 --target all
+```
+
+The last command previews the planned first unified stable version. Moving Android from `2.5.0-p14` requires build 15 or higher. The tag keeps the `-p15` suffix for older clients. Choose `--target desktop` or `--target android` for independent fixes. Only add `--approve` to write local files. The `sync` command also previews by default and only repairs the desktop mirror. Review the diff and update both READMEs and the change log.
+
+1. Use Node.js 24. Install jsdom@30.1.0 and typescript@6.0.3 outside the checkout and point `JSDOM` and `TS` at the package directories. Run `python -B tests/desktop.py --download` or replace `--download` with `--source PATH` for an unmodified upstream extraction.
+2. Push to `dev`. Check versions, both builds, rollback and shared code parity in [Actions](https://github.com/E-blueee/agent-weave/actions/workflows/desktop.yml). Verify desktop interactions separately. Review privacy, licensing and changes before fast-forwarding `main` to a verified stable commit.
+3. Pushes only test. To publish desktop patch source, manually run Desktop compatibility on `main` with the exact approved `release_version`, such as `0.3.0`. Leave it empty to test only. The workflow checks both builds, tags, notes and SHA-256 of downloaded draft assets. Sign, verify and explicitly publish Android separately on a trusted machine.
+
+## Backups and disk space
+
+Git tracks source. Preserve local work before switching checkouts. The installer backs up existing profiles before upgrades. Launch triggers a background daily check. Always-on Linux machines can schedule `./install.sh maintenance` with a user timer. Only after enabling the timer, create an empty `maintenance-timer` file at the profile root to suppress launch checks. Remove the marker when disabling the timer.
+
+- Local `snapshots-v1` includes the chat database, attachments, settings, pairing data, project context, memory and monitoring records. SQLite uses online backup. Each restore point is complete and shares compressed 128 KiB blocks. Keep the latest per day over seven calendar days plus protected snapshots before major upgrades. Run `backup-migration` before a manual migration. Restrict access to the profile as backups can include secrets. Keep separate backups of project files, OS keychains and external account directories, including an off-device copy.
+- Run `backup` to capture the profile and `backup-list` to list IDs. Use `verify-backup` for the latest or specify an ID. Restore to a new directory only. Inspect the contents and exit the client before any live replacement. Once migration succeeds, take another `backup` and run `accept-migration --snapshot ID` to release the previous pin.
+- Installs and maintenance retain current, previous and in-use builds. Only registered, fully verified older builds qualify. Unknown process state, unregistered builds or local edits prevent deletion. Windows requires `psutil` in the installer's Python for automatic removal. On Linux Android builders, schedule `python3 -B tools/android_cache.py --apply` weekly to prune selected temporary caches idle for over 30 days. Omit `--apply` to preview.
+
+```sh
+./install.sh cleanup-preview
+./install.sh backup-list
+./install.sh verify-backup --snapshot ID
+./install.sh restore-backup --snapshot ID --destination /path/to/new-folder
+```
+
+On Windows, use `.\install.ps1 -Action restore-backup -Snapshot ID -Destination C:\Recovery\NewFolder`. Check `cleanup-preview` before running `cleanup` manually.
 
 ## Channels and migration
 
