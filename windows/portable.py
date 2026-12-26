@@ -90,7 +90,7 @@ def main():
         path.parent.mkdir(exist_ok=True)
         with path.open("a", encoding="utf8") as log:
             traceback.print_exc(file=log)
-        ctypes.windll.user32.MessageBoxW(0, str(path), "Agent Weave", 16)
+        ctypes.windll.user32.MessageBoxW(0, str(path), "AgentWeave", 16)
         raise SystemExit(1)
 
 

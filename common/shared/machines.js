@@ -67,7 +67,7 @@ function t3EditMachine(event,d){
  }
  dialog.addEventListener('close',()=>dialog.remove(),{once:true})
  actions.append(reset,cancel,save)
- form.append(title,el('small',d.original+t(' · 仅在本机 Agent Weave 生效',' · Only in Agent Weave on this device')),input,hint,error,actions)
+ form.append(title,el('small',d.original+t(' · 仅在本机 AgentWeave 生效',' · Only in AgentWeave on this device')),input,hint,error,actions)
  dialog.append(form)
  document.body.append(dialog)
  dialog.showModal()

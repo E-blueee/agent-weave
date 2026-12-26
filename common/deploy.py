@@ -13,7 +13,6 @@ from pathlib import Path
 
 from .bundle import build, digest, require
 from .targets import ROOT, target
-from .branding import brand_linux_entry
 from . import maintenance
 
 REPO = "https://github.com/E-blueee/agent-weave.git"
@@ -124,7 +123,7 @@ class Installation:
             build(src / "resources", output, self.system, desktop_prefix=self.desktop_prefix)
             shutil.copytree(src, app, symlinks=True)
             if self.system.NAME == "linux":
-                brand_linux_entry(app / "t3code.desktop")
+                self.system.brand_entry(app)
             elif self.system.NAME == "windows":
                 from windows.native_brand import prepare
                 prepare(app, version, self)
@@ -185,7 +184,7 @@ class Installation:
         result = check(self)
         stamp.touch()
         if result["available"]:
-            self.system.notify("Agent Weave %s (%s) is available. Review it in Settings." %
+            self.system.notify("AgentWeave %s (%s) is available. Review it in Settings." %
                                (result["version"], result["channel"]))
 
     def launch(self, extra=()):

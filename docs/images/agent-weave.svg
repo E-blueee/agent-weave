@@ -1,104 +1,62 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1254 1254" role="img" aria-labelledby="title description">
-  <title id="title">Agent Weave</title>
-  <desc id="description">Three pairs of tapered petals revolve around an open center. The whale faces the spectrum spark, the orange ray faces the three dots, and two hollow loops face each other.</desc>
-  <defs>
-    <clipPath id="gemini-trail-clip">
-      <path id="gemini-trail" d="M709 527
-        C790 607 824 712 801 814
-        C774.4 932 686 983 726 1063
-        C729 1069 725 1073 719 1069
-        C664 1032 588 1032 534 1069
-        C528 1073 524 1069 528 1063
-        C561 1011 564 950 528 893
-        C524 887 529 883 535 887
-        C607 928 751.5 815 751.5 635
-        C751.5 591 733.5 556 709 527 Z"/>
-    </clipPath>
-    <radialGradient id="gemini-red" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(713 802) rotate(-64) scale(230 153)">
-      <stop stop-color="#ff385b"/><stop offset=".04" stop-color="#ff385b"/>
-      <stop offset=".48" stop-color="#cf3baa" stop-opacity=".95"/>
-      <stop offset=".73" stop-color="#9d43e9" stop-opacity=".93"/>
-      <stop offset="1" stop-color="#405eff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="gemini-coral" gradientUnits="userSpaceOnUse" cx="667" cy="858" r="133">
-      <stop stop-color="#ff4048"/><stop offset=".17" stop-color="#ff3b47" stop-opacity=".97"/>
-      <stop offset="1" stop-color="#ff712e" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="gemini-yellow" gradientUnits="userSpaceOnUse" cx="542" cy="899" r="149">
-      <stop stop-color="#ffc100"/><stop offset=".26" stop-color="#ffc100"/>
-      <stop offset="1" stop-color="#ffbf00" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="gemini-green" gradientUnits="userSpaceOnUse" cx="520" cy="1056" r="153">
-      <stop stop-color="#08bd60"/><stop offset=".22" stop-color="#02bf56"/><stop offset=".62" stop-color="#04c05a" stop-opacity=".49"/>
-      <stop offset="1" stop-color="#08bd60" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="gemini-blue" gradientUnits="userSpaceOnUse" cx="740" cy="1062" r="177">
-      <stop stop-color="#0093ff"/><stop offset=".27" stop-color="#0093ff"/><stop offset=".77" stop-color="#0093ff" stop-opacity=".42"/>
-      <stop offset="1" stop-color="#0093ff" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect id="background" width="1254" height="1254" rx="285.5" fill="#fff"/>
-  <g id="mark" transform="translate(0 23)">
-    <path id="claude" fill="#FE7F34" transform="translate(1254 1208) rotate(180)" d="M754 647
-          C695 765 514 836 322 766
-          C266 745.58 214 782 214 832
-          C214 897 286 930 389 914
-          C564 886.81 720 782 754 647 Z"/>
-    <path id="deepseek" fill="#0094FE" transform="translate(1254 1208) rotate(180)" d="M729 527
-        C810 613 846 713 822 820
-        C811 869 789 906 774 938
-        C781 1016 735 1061 663 1071
-        Q655 1072 658 1064
-        C676 1018 642 1004 654 945
-        C603 954 583 920 538 955
-        Q529 962 531 950
-        C540 895 581 863 642 859
-        C703 855 770 747 770 635
-        C770 591 754 559 729 527 Z"/>
-    <path id="gpt" fill="#1DBE96" fill-rule="evenodd" d="M664 722
-        C514 811 410 709 270 679
-        C189 661.64 154 566 186 495
-        C218 424 305 409 384 436
-        Q395 439.76 395.8 451.5
-        C406 601 502 760 664 722 Z
-        M541 723
-        C474 693 404 620 367 554
-        Q361 543 360 533
-        L353 479 Q352 470 346 469
-        C299 458 246 471 224 513
-        C196 566.45 231 622 290 639
-        C385 662 465 712 541 723 Z"/>
-    <g transform="translate(20 0)">
-      <path id="qwen" fill="#803FFE" fill-rule="evenodd" d="M571 481
-        C715 408 825 486 1006 515 Q1009 515.5 1011 518
-        L1056.5 577 Q1058.7 580 1056.8 583.8 L1028.5 639.4 Q1026.8 642.6 1023.7 642.6
-        H984.5 Q982 642.6 980.8 644.7 L907.7 771 Q906 773.8 902 773.8 H830 Q827 773.8 827 771
-        C836 586 712 431 571 481 Z
-        M699 478
-        C766 481 837 520 899 546.3 Q905 548.8 911.5 548.8 H962 Q964 548.8 965.4 550.5
-        L993 583 Q994 584 993.2 585.5 L986 600 Q985 601.6 983.5 601.6 H956.5
-        Q952.8 601.6 951 604.8 L899.5 695.7 Q897.7 699 894 699 H866.7 Q864.3 699 864.3 696.5
-        L863.4 625 Q863.4 618 859 612 C822 553 767 503 699 478 Z"/>
-      <g id="gemini-sweep" clip-path="url(#gemini-trail-clip)">
-        <rect x="510" y="500" width="360" height="590" fill="#0094ff"/>
-        <rect x="510" y="500" width="360" height="590" fill="url(#gemini-red)"/>
-        <rect x="510" y="500" width="360" height="590" fill="url(#gemini-coral)"/>
-        <rect x="510" y="500" width="360" height="590" fill="url(#gemini-yellow)"/>
-        <rect x="510" y="500" width="360" height="590" fill="url(#gemini-green)"/>
-        <rect x="510" y="500" width="360" height="590" fill="url(#gemini-blue)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="280 280 464 464" role="img" aria-labelledby="iconName">
+<title id="iconName">AgentWeave</title>
+<defs>
+  <clipPath id="tile"><rect x="280" y="280" width="464" height="464" rx="97.44"/></clipPath>
+  <linearGradient id="gemini" gradientUnits="userSpaceOnUse" gradientTransform="matrix(276.1226174933645 0 0 459.00694736840006 -205.55087836336446 -400.00694736840006)" x1=".85" y1=".1" x2=".35" y2=".94">
+    <stop stop-color="#00B8C6"/><stop offset=".22" stop-color="#2388FF"/><stop offset=".46" stop-color="#A94AF3"/>
+    <stop offset=".69" stop-color="#FE4366"/><stop offset="1" stop-color="#FFB61E"/>
+  </linearGradient>
+</defs>
+<g clip-path="url(#tile)">
+<rect width="1024" height="1024" fill="#0D1133"/>
+<g id="loom" transform="translate(512 512) scale(1.015)">
+  <g id="DeepSeek" transform="rotate(0)">
+    <path fill="#45BBFF" d="M-200 -346.41C-175 -369 -113 -414 -36 -418Q-25 -418.6 -28 -408C-37 -376 -24 -356 -24 -331C-1 -355 24 -352 52 -391Q56 -397 64 -395A400 400 0 0 1 166 -363.927C80 -371 -38 -318.5 -109.72 -234.83C-159.4 -176.87 -193.946 -91.362 -196.311 -19.054C-197.585 19.88 -191.1185 57.1185 -168.1185 80.1185L-173.8815 85.8815C-208.6815 51.0815 -237.917 8.22 -252.549 -44.021C-279.722 -141.04 -265 -259.694 -200 -346.41Z"/>
+  </g>
+  <g id="Claude" transform="rotate(60)">
+    <path fill="#FF8851" d="M-200 -346.41C-181 -358 -162 -368 -142 -374C-138 -405 -96 -418 -73 -393C-59 -426 -10 -430 8 -399C28 -427 73 -416 86 -389C116 -410 159 -396 166 -368Q167 -363.85 162 -364.23C80 -371 -38 -318.5 -109.72 -234.83C-159.4 -176.87 -193.946 -91.362 -196.311 -19.054C-197.585 19.88 -191.1185 57.1185 -168.1185 80.1185L-173.8815 85.8815C-208.6815 51.0815 -237.917 8.22 -252.549 -44.021C-279.722 -141.04 -265 -259.694 -200 -346.41Z"/>
+  </g>
+  <g id="Qwen" transform="rotate(120)">
+    <path fill="#AE83FF" d="M-200 -346.41A400 400 0 0 1 166 -363.927C80 -371 -38 -318.5 -109.72 -234.83C-159.4 -176.87 -193.946 -91.362 -196.311 -19.054C-197.585 19.88 -191.1185 57.1185 -168.1185 80.1185L-173.8815 85.8815C-208.6815 51.0815 -237.917 8.22 -252.549 -44.021C-279.722 -141.04 -265 -259.694 -200 -346.41Z"/>
+    <path fill="#0D1133" d="M-197 -217L-130 -334Q-125 -343 -116 -338L-64 -308Q-56 -303 -64 -297Q-118 -265 -148 -222L-170 -195Q-175 -189 -182 -193L-194 -201Q-202 -206 -197 -217Z"/>
+  </g>
+  <g id="Gemini" transform="rotate(180)">
+    <path fill="url(#gemini)" d="M-200 -346.41A400 400 0 0 1 -139 -375.23C-119 -382.64 -107 -393 -97 -410Q-93 -417 -87 -413Q0 -353 87 -413Q93 -417 97 -410C107 -393 119 -382.64 139 -375.23A400 400 0 0 1 166 -363.927C80 -371 -38 -318.5 -109.72 -234.83C-159.4 -176.87 -193.946 -91.362 -196.311 -19.054C-197.585 19.88 -191.1185 57.1185 -168.1185 80.1185L-173.8815 85.8815C-208.6815 51.0815 -237.917 8.22 -252.549 -44.021C-279.722 -141.04 -265 -259.694 -200 -346.41Z"/>
+  </g>
+  <g id="Others" transform="rotate(240)">
+    <path fill="#D7E1F4" d="M-200 -346.41A400 400 0 0 1 166 -363.927C80 -371 -38 -318.5 -109.72 -234.83C-159.4 -176.87 -193.946 -91.362 -196.311 -19.054C-197.585 19.88 -191.1185 57.1185 -168.1185 80.1185L-173.8815 85.8815C-208.6815 51.0815 -237.917 8.22 -252.549 -44.021C-279.722 -141.04 -265 -259.694 -200 -346.41Z"/>
+    <g transform="translate(-141 -280) rotate(120)" fill="#808696"><circle cx="-63" r="19.5"/><circle r="19.5"/><circle cx="63" r="19.5"/></g>
+  </g>
+  <g id="GPT" transform="rotate(300)">
+    <path fill="#41DCB5" d="M-200 -346.41A400 400 0 0 1 166 -363.927C80 -371 -38 -318.5 -109.72 -234.83C-159.4 -176.87 -193.946 -91.362 -196.311 -19.054C-197.585 19.88 -191.1185 57.1185 -168.1185 80.1185L-173.8815 85.8815C-208.6815 51.0815 -237.917 8.22 -252.549 -44.021C-279.722 -141.04 -265 -259.694 -200 -346.41Z"/>
+    <path fill="#0D1133" d="M-184 -181L-196 -247C-206 -321 -139 -369 -68 -348Q-53 -344 -65 -338L-115 -313Q-123 -309 -126 -301L-168 -188Q-178.5 -159.5 -184 -181Z"/>
+  </g>
+  <g id="silk" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="8.15">
+    <path stroke="#FFF6E5" stroke-width="5.05" opacity="0.86" d="M-152.8159 -66.7179Q-81 -88 -27.2178 -162.0651Q22 -138 42 -100Q77 -118 132.12 -93.3032Q105 -11 152.7388 66.9031Q67 66 28.6802 149.2757Q-43 95 -130.662 93.5948Q-98 17 -152.8159 -66.7179Z"/>
+    <path stroke="#45BBFF" d="M-171 83Q-135 119 -94 58"/>
+    <path stroke="#FF8851" d="M-157.3801 -106.5903Q-170.557 -57.4134 -107 -37"/>
+    <path stroke="#AE83FF" d="M13.6199 -189.5903Q-49.9003 -172.5702 -26 -107"/>
+    <path stroke="url(#gemini)" transform="rotate(180)" d="M-171 83Q-135 119 -99 57"/>
+    <path stroke="#D7E1F4" d="M157.3801 106.5903Q171.2891 54.6814 105 44"/>
+    <path stroke="#41DCB5" d="M-13.6199 189.5903C43.0702 174.4003 48 108 -24 79"/>
+    <path stroke="#0D1133" stroke-width="13" opacity=".52" d="M-38.5528 99.1912Q-9.72 102.08 28 80"/>
+    <path stroke="#45BBFF" d="M-94 58Q-54 128 28 80"/>
+  </g>
+  <g id="Weaver" fill="#FFF6E5">
+    <g id="legs" fill="none" stroke="#FFF6E5" stroke-width="14.45" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-30 -26Q-74 -83 -26 -107M-47 -12Q-77 -42 -107 -37M-50 10Q-103 -5 -94 58M-37 35Q-70 90 -24 79"/>
+      <path d="M31 -25Q75 -78 42 -100M47 -12Q83 -70 99 -57M50 10Q96 -8 105 44M37 35Q76 79 28 80"/>
+    </g>
+    <g id="face" transform="scale(.9)">
+      <path d="M-46 -49C-40 -110 40 -110 46 -49Q0 -68 -46 -49Z"/>
+      <path d="M-68 8C-68 -32 -39 -49 0 -49S68 -32 68 8C68 46 39 66 0 66S-68 46 -68 8Z"/>
+      <g fill="#0D1133">
+        <path d="M-38 -6L-7 -3V14A15.5 17 0 0 1 -38 14ZM7 -3L38 -6V14A15.5 17 0 0 1 7 14Z"/>
+        <circle cx="-51" r="5"/><circle cx="51" r="5"/>
       </g>
-      <g id="more-models">
-        <path id="ellipsis" fill="#C2C5CD" d="M734 647
-            C675 765 494 836 302 766
-            C246 745.58 194 782 194 832
-            C194 897 266 930 369 914
-            C544 886.81 700 782 734 647 Z"/>
-        <g fill="#252525">
-          <circle cx="257.5" cy="837" r="15.2"/>
-          <circle cx="305" cy="837" r="15.2"/>
-          <circle cx="352.5" cy="837" r="15.2"/>
-        </g>
-      </g>
+      <circle cx="-27" cy="5" r="4.9"/><circle cx="18" cy="5" r="4.9"/>
     </g>
   </g>
+</g>
+</g>
 </svg>

@@ -24,7 +24,7 @@ async function tpAssetFetch(input, options) {
   return self.fetch(url.href, {...options, credentials:"omit", redirect:"error", referrerPolicy:"no-referrer"});
 }
 """
-NOTICE = """T3 Code 0.1.15 · Agent Weave Android offline presentation viewer
+NOTICE = """T3 Code 0.1.15 · AgentWeave Android offline presentation viewer
 The Android adaptation disables CDN fallback, selects Noto Sans SC for
 CJK fallback, and reduces the picture cache and maximum canvas dimensions.
 Bundled fonts and WebAssembly files are unmodified. See the accompanying

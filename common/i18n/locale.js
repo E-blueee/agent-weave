@@ -136,8 +136,8 @@ const awLanguage = (() => {
     "今日 · 本地时间": "Today · local time",
     "仅估算共享记忆服务返回的文本，含手动检索。不会额外发起模型请求。":
       "Estimates include manual lookups. The memory service makes no model calls.",
-    "目录跟随 Agent Weave 名称。重新关联只改变记忆指向，请在 Agent Weave 同步更新工作路径。复制项目需要分配独立标识。":
-      "Folders follow Agent Weave names. Relinking only redirects memory. Update the workspace path in Agent Weave and assign copies their own IDs.",
+    "目录跟随 AgentWeave 名称。重新关联只改变记忆指向，请在 AgentWeave 同步更新工作路径。复制项目需要分配独立标识。":
+      "Folders follow AgentWeave names. Relinking only redirects memory. Update the workspace path in AgentWeave and assign copies their own IDs.",
     "给此副本分配独立 ID？原项目不变。":
       "Assign a new ID to this copy? The original stays unchanged.",
     "点击项目名称查看记忆，右侧数字表示未归档的条目数。":
@@ -145,7 +145,7 @@ const awLanguage = (() => {
     正常: "Linked",
     待核验: "Needs verification",
     重复标识: "Duplicate ID",
-    "待同步 T3 路径": "Update path in Agent Weave",
+    "待同步 T3 路径": "Update path in AgentWeave",
     已解除: "Unlinked",
     已移除: "Removed",
     标识: "Marker",
@@ -160,7 +160,7 @@ const awLanguage = (() => {
     "记录太多，请缩小范围": "Narrow your search",
     无效的本地记录: "Invalid local record",
     记忆服务不可用: "Memory service unavailable",
-    "仅允许 Agent Weave 本机桌面访问": "Local desktop access only",
+    "仅允许 AgentWeave 本机桌面访问": "Local desktop access only",
     "操作失败，请稍后重试": "Action failed. Please try again.",
     自动加载已暂停: "Automatic retrieval is paused",
     请先在项目关联中核对目录: "Verify the directory in Project links first",
@@ -233,7 +233,7 @@ const awLanguage = (() => {
   return {
     locale,
     useLocale: () => Q.useSyncExternalStore(subscribe, locale),
-    t: (key) => (language === "en" && Object.hasOwn(en, key) ? en[key] : key === "待同步 T3 路径" ? "待同步 Agent Weave 路径" : key),
+    t: (key) => (language === "en" && Object.hasOwn(en, key) ? en[key] : key === "待同步 T3 路径" ? "待同步 AgentWeave 路径" : key),
     pick: (zh, english) => (language === "en" ? english : zh),
     use(next) {
       if (!["auto", "zh-CN", "en"].includes(next)) return;

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""分页查看当前项目中 Agent Weave 保存的跨 Agent 对话。只读、无网络、无需模型。"""
+"""分页查看当前项目中 AgentWeave 保存的跨 Agent 对话。只读、无网络、无需模型。"""
 import os, argparse, hashlib, json, re, sqlite3, sys, uuid
 from contextlib import closing
 from pathlib import Path
@@ -32,7 +32,7 @@ def project(c,here):
             row=c.execute('select workspace_root from projection_projects where project_id=? and deleted_at is null and archived_at is null',(r['t3'],)).fetchone()
             if not row or Path(row[0]).resolve()!=path:break
             return r['t3']
-    sys.exit('请在未归档的 Agent Weave 项目根目录中运行，并确认项目标识和路径有效。')
+    sys.exit('请在未归档的 AgentWeave 项目根目录中运行，并确认项目标识和路径有效。')
 
 def threads(c,pid):
     return list(c.execute(f"""select thread_id,title,updated_at from {P}threads
@@ -83,7 +83,7 @@ def main():
     a.add_argument('op',nargs='?',choices=['list','read','tail','search','stats'],default='list')
     a.add_argument('id',nargs='?',help='list 显示的对话标识')
     a.add_argument('query',nargs='?',help='search 的关键词，按字面匹配')
-    a.add_argument('--run',help='Agent Weave 轮次，例如 35 或 33-41')
+    a.add_argument('--run',help='AgentWeave 轮次，例如 35 或 33-41')
     a.add_argument('--agent',help='例如 codex 或 qoder-cn-cli')
     a.add_argument('--start',type=int,default=1,help='起始消息编号，含该条')
     a.add_argument('--limit',type=int,default=8,help='最多返回条数，1 到 100')
@@ -143,4 +143,4 @@ if __name__=='__main__':
     try:main()
     except BrokenPipeError:pass
     except (OSError,sqlite3.Error,ValueError,KeyError) as err:
-        sys.exit('读取未完成，请检查本地项目和 Agent Weave 数据库。'+type(err).__name__)
+        sys.exit('读取未完成，请检查本地项目和 AgentWeave 数据库。'+type(err).__name__)

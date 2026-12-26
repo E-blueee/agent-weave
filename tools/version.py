@@ -1,4 +1,4 @@
-"""Plan and validate Agent Weave versions. Only an approved set or sync writes files."""
+"""Plan and validate AgentWeave versions. Only an approved set or sync writes files."""
 import argparse
 import copy
 import json

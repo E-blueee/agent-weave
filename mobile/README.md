@@ -1,10 +1,11 @@
-# Agent Weave Android
+# AgentWeave Android
 
 [下载签名 APK / Download APK](https://github.com/E-blueee/agent-weave/releases) · [Build and release guide](android/README.md)
 
 ## 安装与更新
 
-- ARM64 Android，应用名 `agent_weave`，包名 `com.t3tools.t3code.preview`。在 GitHub Releases 选择最新正式版的 `agent_weave-…-arm64.apk`。升级时直接覆盖安装以保留配对，签名不同的包不能覆盖。
+- ARM64 Android，应用名 `AgentWeave`，包名 `com.t3tools.t3code.preview`。在 GitHub Releases 选择最新正式版的 `agent_weave-…-arm64.apk`。升级时直接覆盖安装以保留配对，签名不同的包不能覆盖。
+- 旧版桌面图标下的名称可能仍是 `agent_weave`。安装带新图标的版本后会显示 `AgentWeave`，无需卸载旧版。
 - p11 起进入「设置 → 关于 → 手机端更新 → 检查更新」。手机直接读取 GitHub 的最近 100 个 Release，选择构建号最高的正式 Android 包。无需登录 GitHub 或连接电脑。p10 及以前只会询问配对电脑，请先从 GitHub 手动覆盖升级一次。
 - 后续即使显示版本从 `2.5.0-p14` 变为 `0.3.0`，仍按构建号递增升级。例如更新页显示 `0.3.0-p15`，安装后「关于」显示 `0.3.0`。预发布版需手动安装。
 - 下载支持断点续传，校验大小、SHA-256、包名、版本递增及签名。首次安装可能需要允许当前应用安装 APK，返回后点「安装更新」，由系统请求确认。
@@ -23,7 +24,7 @@ Updates follow the Android build number. For example, p14 can discover a stable 
 
 ## 手机端 Agent 剩余额度
 
-适用 T3 Code 0.1.15 和 Android 预览版 2.5.0。电脑安装 Agent Weave 后正常重启，手机在「用量 → 限制」顶部查看，可用原有环境筛选器选择电脑。T3 的原生订阅限制、费用和 token 统计保留。此功能不传输记忆数据。
+适用 T3 Code 0.1.15 和 Android 预览版 2.5.0。电脑安装 AgentWeave 后正常重启，手机在「用量 → 限制」顶部查看，可用原有环境筛选器选择电脑。T3 的原生订阅限制、费用和 token 统计保留。此功能不传输记忆数据。
 
 ## 数据流
 

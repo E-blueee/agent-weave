@@ -53,7 +53,7 @@
       if(!connected){
         clearTimeout(st.deadline);
         dialog.showMessageBox(st.win,{type:'question',buttons:['使用独立网页','取消'],defaultId:1,cancelId:1,
-          message:'没有连接到 Agent Weave Project Chat 扩展',detail:'可启用 Chrome 扩展后重试，或使用独立网页。独立网页可能需要单独登录。'})
+          message:'没有连接到 AgentWeave Project Chat 扩展',detail:'可启用 Chrome 扩展后重试，或使用独立网页。独立网页可能需要单独登录。'})
           .then(({response})=>{
             if(states.get(st.host)!==st)return;
             if(response===0)openView(st);

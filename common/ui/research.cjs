@@ -29,7 +29,7 @@ ipcMain.handle('t3-research',async(e,a)=>{
   const parent=BrowserWindow.fromWebContents(e.sender)
   if(!parent||parent.isDestroyed())throw Error()
   if(!win||win.isDestroyed()){
-   win=new BrowserWindow({title:'实验监控 · Agent Weave',width:650,height:840,minWidth:380,minHeight:430,autoHideMenuBar:true,webPreferences:{preload:path.join(base,'pop.cjs'),sandbox:true,webSecurity:true,contextIsolation:true,nodeIntegration:false}})
+   win=new BrowserWindow({title:'实验监控 · AgentWeave',width:650,height:840,minWidth:380,minHeight:430,autoHideMenuBar:true,webPreferences:{preload:path.join(base,'pop.cjs'),sandbox:true,webSecurity:true,contextIsolation:true,nodeIntegration:false}})
    win.setMenu(null);win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',ev=>ev.preventDefault())
    const popup=win
    bindMonitor(parent,popup)
@@ -56,7 +56,7 @@ ipcMain.handle('t3-research',async(e,a)=>{
   }finally{reviewing=false}
  }
  return await exec(a)
- }catch{return {error:'操作不可用，请在本机 Agent Weave 主窗口重试'}}
+ }catch{return {error:'操作不可用，请在本机 AgentWeave 主窗口重试'}}
 })
 })();/* EndT3ResearchIPC */
 

@@ -1,1 +1,1 @@
-"""Agent Weave maintenance and release tools."""
+"""AgentWeave maintenance and release tools."""

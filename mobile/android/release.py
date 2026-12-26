@@ -83,7 +83,7 @@ def check(apk, previous, tools, spec):
     signer, code, label, info = inspect(apk)
     old, prior, _, _ = inspect(previous)
     require(signer == old and prior < code == build and label == version, 'Signer or version mismatch')
-    require("application-label:'agent_weave'" in info and "native-code: 'arm64-v8a'" in info, 'Unexpected label or ABI')
+    require("application-label:'AgentWeave'" in info.splitlines() and "native-code: 'arm64-v8a'" in info, 'Unexpected label or ABI')
     with zipfile.ZipFile(apk) as z:
         for name in z.namelist():
             require(not name.endswith(('.p12','.keystore','.jks','.sqlite','.env')), 'Private file in package')
@@ -121,7 +121,7 @@ def main():
     base = publish_target(apk, tag)
     output('gh','release','create',tag,str(apk),str(checksum),'--draft','--target',base,
            *(['--prerelease'] if preview else []),
-           '--repo',REPO,'--title','agent_weave Android '+spec['version'],'--notes-file',args.notes)
+           '--repo',REPO,'--title','AgentWeave Android '+spec['version'],'--notes-file',args.notes)
     draft = json.loads(output('gh','release','view',tag,'--repo',REPO,'--json','databaseId,isDraft'))
     require(draft['isDraft'],'Expected a draft')
     endpoint = f"repos/{REPO}/releases/{draft['databaseId']}"

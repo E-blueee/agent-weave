@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Agent Weave — local build, install and hash-guarded rollback."""
+"""AgentWeave — local build, install and hash-guarded rollback."""
 
 import argparse
 import json

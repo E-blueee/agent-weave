@@ -1,13 +1,13 @@
 <h1 align="center">
   <img src="docs/images/agent-weave.svg" width="96" height="96" alt=""><br>
-  Agent Weave
+  AgentWeave
 </h1>
 
 <p align="center"><strong>为 T3 Code 加入跨智能体的项目记忆</strong></p>
 
 [English](https://github.com/E-blueee/agent-weave/blob/main/README.md) · [安装](#安装) · [功能图解](#功能图解) · [配置指南](docs/setup.zh-CN.md) · [隐私](#隐私) · [更新与回退](#更新与回退) · [双端开发规则](docs/development.zh-CN.md)
 
-在 T3 里切换智能体后，你还能翻到完整对话，接手的模型却可能漏掉关键细节。Agent Weave 把**关键决定、验证结果和下一步任务**保存在项目里。发送前，你可以先看哪些记录会随问题一起交给它。
+在 T3 里切换智能体后，你还能翻到完整对话，接手的模型却可能漏掉关键细节。AgentWeave 把**关键决定、验证结果和下一步任务**保存在项目里。发送前，你可以先看哪些记录会随问题一起交给它。
 
 在对话中打开项目里的 PDF，点击「提出修改要求」，在页面内拖框，填写意见后按 Enter 保存。提交前可在「批注」中检查各条意见并取消附图。Agent 会收到页码、相对位置、可提取的选区文字，以及优先核对可编辑源文件的要求。对话附件和跨设备只读预览不提供此入口。
 

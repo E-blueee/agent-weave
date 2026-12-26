@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 const [input, icon, output, version, deps] = process.argv.slice(2);
 const {Data, NtExecutable, NtExecutableResource, Resource} =
   createRequire(resolve(deps, 'package.json'))('resedit');
-const name = 'Agent Weave';
+const name = 'AgentWeave';
 assert.equal(basename(output), name + '.exe');
 const match = /^(\d+)\.(\d+)\.(\d+)(?:-(?:dev|beta)\.(\d+))?$/.exec(version);
 assert(match, 'Unrecognised version');

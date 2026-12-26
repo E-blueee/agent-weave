@@ -1,13 +1,13 @@
 <h1 align="center">
   <img src="docs/images/agent-weave.svg" width="96" height="96" alt=""><br>
-  Agent Weave
+  AgentWeave
 </h1>
 
 <p align="center"><strong>Shared project memory for agents in T3 Code</strong></p>
 
 [中文版](https://github.com/E-blueee/agent-weave/blob/main/README.zh-CN.md) · [Install](#install) · [Feature guide](#feature-guide) · [Setup guide](docs/setup.md) · [Privacy](#privacy) · [Update and rollback](#update-and-rollback)
 
-When you switch agents in T3, you can still scroll through the conversation, but the next model may miss a crucial detail. Agent Weave keeps **decisions, verified results and next steps** with the project. Preview what the next agent will receive before you send a message.
+When you switch agents in T3, you can still scroll through the conversation, but the next model may miss a crucial detail. AgentWeave keeps **decisions, verified results and next steps** with the project. Preview what the next agent will receive before you send a message.
 
 Open a project PDF in a conversation, choose **提出修改要求**, drag within a page and press Enter to save a comment. Check the list and optional image crops before submitting. The agent receives page coordinates, available text and a request to use the corresponding editable source when possible. Attachments and read-only cross-device previews have no review toolbar.
 

@@ -88,7 +88,7 @@ function Monitor({env,zh}:{env:Host;zh:boolean}) {
       <View className="flex-1"/>
       <Pressable onPress={refresh} hitSlop={8}><Text className="text-sm text-primary">{busy?"…":zh?"刷新":"Refresh"}</Text></Pressable>
     </View>
-    {!data?<Text className="text-sm text-foreground-muted">{unsupported?(zh?"请更新并重新打开电脑端 Agent Weave":"Update and reopen Agent Weave on the computer")
+    {!data?<Text className="text-sm text-foreground-muted">{unsupported?(zh?"请更新并重新打开电脑端 AgentWeave":"Update and reopen AgentWeave on the computer")
       :busy?(zh?"正在读取…":"Loading…"):(zh?"暂无监控数据，请检查电脑端采集状态":"Check the desktop experiment collector")}</Text>
     :<>
       {history?<View className="flex-row gap-2 items-center">

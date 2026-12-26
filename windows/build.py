@@ -38,7 +38,7 @@ def python_exe():
 
 def notify(message):
     import ctypes
-    ctypes.windll.user32.MessageBoxW(0, message, "Agent Weave", 64)
+    ctypes.windll.user32.MessageBoxW(0, message, "AgentWeave", 64)
 
 
 def adapt_portable(changes):

@@ -28,16 +28,26 @@ if ($Artifact) { $Params += @('--artifact',$Artifact) }
 if ($Snapshot) { $Params += @('--snapshot',$Snapshot) }
 if ($Destination) { $Params += @('--destination',$Destination) }
 & $PathToPython @Params
-if ($LASTEXITCODE -ne 0) { throw "Agent Weave $Action failed" }
+if ($LASTEXITCODE -ne 0) { throw "AgentWeave $Action failed" }
 if ($Action -eq 'install' -and -not $Portable) {
     $Shell = New-Object -ComObject WScript.Shell
-    $Link = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Agent Weave.lnk'
+    $Desktop = [Environment]::GetFolderPath('Desktop')
+    $Link = Join-Path $Desktop 'AgentWeave.lnk'
+    $Previous = Join-Path $Desktop 'Agent Weave.lnk'
+    $LaunchArgs = '-B -X utf8 "' + $Deploy + '" launch'
+    if (-not (Test-Path -LiteralPath $Link) -and (Test-Path -LiteralPath $Previous -PathType Leaf)) {
+        $Old = $Shell.CreateShortcut($Previous)
+        if ($Old.Arguments -eq $LaunchArgs -and $Old.WorkingDirectory -eq $Repo) {
+            Rename-Item -LiteralPath $Previous -NewName 'AgentWeave.lnk'
+        }
+    }
     $Shortcut = $Shell.CreateShortcut($Link)
-    if ((Test-Path -LiteralPath $Link) -and ($Shortcut.Arguments -notlike '*deploy.py*launch*')) {
+    if ((Test-Path -LiteralPath $Link) -and $Shortcut.Arguments -ne $LaunchArgs) {
         throw 'Existing unrelated shortcut retained'
     }
     $Shortcut.TargetPath = Join-Path (Split-Path $PathToPython) 'pythonw.exe'
-    $Shortcut.Arguments = '-B -X utf8 "' + $Deploy + '" launch'
+    $Shortcut.Arguments = $LaunchArgs
     $Shortcut.WorkingDirectory = $Repo
+    $Shortcut.IconLocation = (Join-Path $PSScriptRoot 'agent-weave.ico') + ',0'
     $Shortcut.Save()
 }

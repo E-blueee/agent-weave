@@ -64,10 +64,10 @@ def connection():
     try:import websocket
     except ImportError:raise ValueError("独立评审需要安装 websocket-client")
     origin=json.load(open(T3/'userdata/server-runtime.json'))['origin']
-    if not re.fullmatch(r'http://127\.0\.0\.1:\d+',origin):raise ValueError('仅支持本地 Agent Weave 服务')
+    if not re.fullmatch(r'http://127\.0\.0\.1:\d+',origin):raise ValueError('仅支持本地 AgentWeave 服务')
     cli=str(T3/'bin'/CLI)
-    if not Path(cli).is_file():raise ValueError('请先安装本机 Agent Weave CLI')
-    a=json.loads(subprocess.check_output([cli,'auth','session','issue','--scope','orchestration:read','--scope','orchestration:operate','--ttl','90s','--label','Agent Weave research review','--json'],timeout=10))
+    if not Path(cli).is_file():raise ValueError('请先安装本机 AgentWeave CLI')
+    a=json.loads(subprocess.check_output([cli,'auth','session','issue','--scope','orchestration:read','--scope','orchestration:operate','--ttl','90s','--label','AgentWeave research review','--json'],timeout=10))
     try:
         req=urllib.request.Request(origin+'/api/auth/websocket-ticket/rpc',headers={'Authorization':'Bearer '+a['token']},method='POST')
         ticket=json.load(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req,timeout=5))['ticket']
@@ -82,7 +82,7 @@ def connection():
                     if msg.get('_tag')=='Pong':continue
                     if msg.get('exit',{}).get('_tag')=='Success':return
                     break
-                raise ValueError('Agent Weave 未确认请求，请先检查评审会话')
+                raise ValueError('AgentWeave 未确认请求，请先检查评审会话')
             yield send
     finally:
         if a.get('sessionId'):subprocess.run([cli,'auth','session','revoke',a['sessionId']],stdout=subprocess.DEVNULL,timeout=8)

@@ -19,6 +19,6 @@ require("electron").ipcMain.handle("aw-memory-v1", async (event, arg) => {
       "inherit",
     ].includes(arg?.op)
   )
-    return { error: "仅允许 Agent Weave 本机桌面访问" };
+    return { error: "仅允许 AgentWeave 本机桌面访问" };
   return localProjectMemoryCall(arg, 5000);
 });

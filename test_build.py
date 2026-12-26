@@ -80,7 +80,7 @@ def check_windows_portable(src, system, out):
 
 
 def check_native_branding(deploy, src, first):
-    from windows.native_brand import EXE, NAME, META
+    from windows.native_brand import EXE, NAME, LEGACY_NAME, META, executable
     second = deploy.state()['current']
     folder = deploy.release(second)
     info = json.loads((folder / META).read_text(encoding='utf8'))
@@ -98,6 +98,11 @@ def check_native_branding(deploy, src, first):
             assert spawn.call_args.args[0] == [str(deploy.releases / tag / name), '--test']
         if tag == second:
             deploy.rollback()
+    # A previous native release still has the spaced filename and its old digest.
+    legacy = folder / LEGACY_NAME
+    (folder / NAME).rename(legacy)
+    assert executable(folder, info['version']) == LEGACY_NAME
+    legacy.rename(folder / NAME)
     with (folder / NAME).open('ab') as exe:
         exe.write(b'corrupt')
     try:
@@ -148,19 +153,31 @@ def smoke(src,platform):
             check_windows_portable(src, system, root / "portable")
         server=bundle.Archive(ver/'resources/server.asar') if platform=='windows' else app
         native = app.read('apps/desktop/dist-electron/main.cjs')
-        assert b'APP_BASE_NAME = "Agent Weave"' in native
+        assert b'APP_BASE_NAME = "AgentWeave"' in native
         assert b'V1_PROFILE_NAMES = ["T3 Code (Alpha)", "t3code"]' in native
         assert b't3code-v2' in native and b'T3CODE_HOME' in native
         client = 'apps/server/dist/client/'
-        assert b'<title>Agent Weave' in server.read(client + 'index.html')
-        assert json.loads(server.read(client + 'manifest.webmanifest'))['name'] == 'Agent Weave'
-        assert server.read(bundle.PREFIX + 'main-BhaM5q58.js').count(b'children:`Agent Weave`') >= 2
+        assert b'<title>AgentWeave' in server.read(client + 'index.html')
+        manifest = json.loads(server.read(client + 'manifest.webmanifest'))
+        assert manifest['name'] == manifest['short_name'] == 'AgentWeave'
+        icons = ROOT / 'common/icons'
+        for entry in manifest['icons']:
+            size = entry['sizes'].split('x')[0]
+            assert server.read(client + entry['src'].lstrip('/')) == (icons / (size + '.png')).read_bytes()
+        assert server.read(client + 'favicon.ico') == (icons / 'favicon.ico').read_bytes()
+        assert server.read(client + 'favicon-16x16.png') == (icons / '16.png').read_bytes()
+        assert server.read(bundle.PREFIX + 'main-BhaM5q58.js').count(b'children:`AgentWeave`') >= 2
         assert b'awOriginalMessage(e)' in server.read(bundle.PREFIX + 'diffRendering-DymrpUg7.js')
         for locale in ('zh-DBzoIcac.js', 'en-Df6KyymK.js'):
             data = server.read(bundle.PREFIX + locale)
-            assert b'Agent Weave' in data and b'T3 Code' not in data and b'T3 Connect' in data
+            assert b'AgentWeave' in data and b'T3 Code' not in data and b'T3 Connect' in data
         if platform == 'linux':
-            assert 'Name=Agent Weave' in (ver / 't3code.desktop').read_text()
+            assert 'Name=AgentWeave' in (ver / 't3code.desktop').read_text()
+            for link in ('.DirIcon', 't3code.png'):
+                assert (ver / link).read_bytes() == (icons / '512.png').read_bytes()
+            for path in (ver / 'usr/share/icons/hicolor').glob('*/apps/t3code.png'):
+                size = path.parents[1].name.split('x')[0]
+                assert path.read_bytes() == (icons / (size + '.png')).read_bytes()
         for script in ('main','preload'):
             assert b'aw-personal-update' in app.read('apps/desktop/dist-electron/'+script+'.cjs')
         assert b'tpMemory' in app.read('apps/desktop/dist-electron/main.cjs')

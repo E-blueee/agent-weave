@@ -1,4 +1,4 @@
-"""Apply the Agent Weave Android overlay to a disposable T3 Code 0.1.15 source copy."""
+"""Apply the AgentWeave Android overlay to a disposable T3 Code 0.1.15 source copy."""
 from pathlib import Path
 import hashlib
 import sys

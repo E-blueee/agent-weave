@@ -8,7 +8,7 @@ async function toc(t){
  let initial
  try{initial=(await call('toc',{},t)).rows}
  catch(e){
-  if(id===cycle)body.replaceChildren(hint(e.message==='仅支持本机项目'?'远程对话请使用 Agent Weave 自带的对话查找。':e.message))
+  if(id===cycle)body.replaceChildren(hint(e.message==='仅支持本机项目'?'远程对话请使用 AgentWeave 自带的对话查找。':e.message))
   return
  }
  let rows=initial,searchTimer,generation=0

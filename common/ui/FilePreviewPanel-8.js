@@ -194,7 +194,7 @@ const T3DocBar=(()=>{
      try{
        const payload=await preparePayload(ok);
        const api=composer.current;
-       if(!api.submitDocReview)throw Error('当前窗口未加载批注提交模块，请重新打开 Agent Weave');
+       if(!api.submitDocReview)throw Error('当前窗口未加载批注提交模块，请重新打开 AgentWeave');
        await api.submitDocReview(thread,file,payload.summary,payload.img);
        complete(payload.snapshot);
      }catch(err){notice(err?.message||'未确认提交，批注已保留')}

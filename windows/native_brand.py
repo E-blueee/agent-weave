@@ -8,25 +8,30 @@ import subprocess
 from common.bundle import digest, require
 from windows.build import DIR, EXE
 
-NAME = "Agent Weave.exe"
+NAME = "AgentWeave.exe"
+LEGACY_NAME = "Agent Weave.exe"
 META = "weave-native.json"
 
 
 def executable(folder, version):
-    meta, exe = folder / META, folder / NAME
-    if not os.path.lexists(meta) and not os.path.lexists(exe):
+    meta = folder / META
+    # A rollback must launch the original file without rewriting its receipt.
+    candidates = [folder / name for name in (NAME, LEGACY_NAME) if os.path.lexists(folder / name)]
+    if not os.path.lexists(meta) and not candidates:
         return EXE
-    require(meta.is_file() and not meta.is_symlink() and exe.is_file()
-            and not exe.is_symlink(), "Incomplete native package")
+    require(len(candidates) == 1 and meta.is_file() and not meta.is_symlink(),
+            "Incomplete or ambiguous native package")
+    exe = candidates[0]
+    require(exe.is_file() and not exe.is_symlink(), "Incomplete native package")
     info = json.loads(meta.read_text(encoding="utf8"))
     require(info["version"] == version and digest(exe) == info["executable"],
             "Native package mismatch")
-    return NAME
+    return exe.name
 
 
 def prepare(folder, version, installation):
     # Existing portable adapters may already have staged the branded program.
-    if executable(folder, version) == NAME:
+    if executable(folder, version) != EXE:
         return
     mode = os.environ.get("AW_WINDOWS_NATIVE")
     require(mode in (None, "0", "1"), "AW_WINDOWS_NATIVE must be 0 or 1")

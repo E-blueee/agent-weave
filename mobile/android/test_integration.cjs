@@ -99,6 +99,28 @@ assert.ok(read("../app.config.ts").includes('version: "'+spec.version+'"'));
 assert.match(read("../android/app/src/main/assets/agent-weave-source.txt").trim(),/^(development|[a-f0-9]{40})$/);
 console.log("PASS Android and Expo versions match the shared manifest, source marker staged");
 
+const res="../android/app/src/main/res/";
+assert.match(read("../app.config.ts"),/appName: "AgentWeave"/);
+assert.match(read(res+"values/strings.xml"),/name="app_name">AgentWeave<\/string>/);
+assert.match(read("components/CompactBrandTitle.tsx"),/WORDMARK_SUFFIX = "AgentWeave"/);
+assert.match(read("components/brandAssets.ts"),/require\("\.\/weave-logo\.png"\)/);
+assert.match(read(res+"values/weave_icon_colors.xml"),/name="weave_icon_background">#0D1133</);
+for (const name of ["ic_launcher","ic_launcher_round","shortcut_icon","shortcut_icon_round"]) {
+  const adaptive=read(res+"mipmap-anydpi-v26/"+name+".xml");
+  assert.match(adaptive,/@color\/weave_icon_background/);
+  assert.match(adaptive,/@drawable\/weave_logo" android:inset="16\.66%"/);
+  assert.match(read(res+"mipmap-anydpi/"+name+".xml"),/android:src="@drawable\/weave_logo"/);
+}
+assert.match(read(res+"drawable/splashscreen_logo.xml"),/@drawable\/weave_splash/);
+for (const [target,source] of [
+  [res+"drawable-nodpi/weave_logo.png","512.png"],
+  [res+"drawable-nodpi/weave_splash.png","splash.png"],
+  ["components/weave-logo.png","512.png"],
+]) {
+  assert.ok(fs.readFileSync(path.join(src,target)).equals(fs.readFileSync(path.join(__dirname,"../../common/icons",source))),target);
+}
+console.log("PASS AgentWeave label, adaptive and legacy icons, shortcuts, in-app mark and splash");
+
 // Run the actual project-view handler and upstream move action against paired
 // in-memory hosts. Updating the shell is the only way a fresh view sees a move.
 async function testFolderOrder() {

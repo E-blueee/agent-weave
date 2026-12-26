@@ -17,11 +17,13 @@ def certificate(path):
         raise ValueError('Expected one verified signer')
     return matches[0]
 
-def identity(path):
+def identity(path, *, previous=False):
     data = subprocess.check_output([str(bt/'aapt2'), 'dump', 'badging', str(path)],text=True)
     m = re.search(r"^package: name='com\.t3tools\.t3code\.preview' versionCode='(\d+)'",data,re.M)
     if not m:
         raise ValueError('Unexpected Android package')
+    if not previous and "application-label:'AgentWeave'" not in data.splitlines():
+        raise ValueError('Unexpected Android application label')
     return int(m[1])
 
 def sha(stream):
@@ -53,7 +55,7 @@ if __name__=='__main__':
         os.utime(copy,(apk.stat().st_mtime,)*2)
         if certificate(copy)!=certificate(previous): raise ValueError('Signer mismatch')
         build=identity(copy)
-        if build<=identity(previous): raise ValueError('Must increase versionCode')
+        if build<=identity(previous, previous=True): raise ValueError('Must increase versionCode')
         with copy.open('rb') as f: digest=sha(f)
         if manifest.exists():
             current=json.loads(manifest.read_text())

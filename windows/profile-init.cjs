@@ -5,7 +5,7 @@
   const root = path.resolve(process.resourcesPath,"../../../..");
   const home = path.resolve(root,"data/current");
   const app = path.resolve(process.resourcesPath,"../../..");
-  if (!fs.existsSync(path.join(home,".t3-personal","t3","userdata","statev2.sqlite"))) throw new Error("Agent Weave data drive unavailable");
+  if (!fs.existsSync(path.join(home,".t3-personal","t3","userdata","statev2.sqlite"))) throw new Error("AgentWeave data drive unavailable");
   process.env.T3_PERSONAL_DIR=app;
   delete process.env.QODERCN_CONFIG_DIR;
   delete process.env.QODERCN_PERSONAL_ACCESS_TOKEN;

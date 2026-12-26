@@ -1,5 +1,5 @@
 [Unit]
-Description=Agent Weave local memory and quota service
+Description=AgentWeave local memory and quota service
 [Service]
 Type=simple
 WorkingDirectory=%h/.agent-weave/service

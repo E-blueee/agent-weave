@@ -72,7 +72,7 @@ export function PersonalUpdate() {
   };
   return <>
     <View className="gap-3 rounded-[24px] bg-grouped-card p-4">
-      <Text className="text-base font-t3-medium text-foreground">agent_weave · {t("手机端更新","Android updates")}</Text>
+      <Text className="text-base font-t3-medium text-foreground">AgentWeave · {t("手机端更新","Android updates")}</Text>
       <Text className="text-sm text-foreground-muted">{status || t("从 GitHub 获取签名安装包，无需连接电脑。","Get signed updates from GitHub without a computer.")}</Text>
       <Pressable accessibilityRole="button" onPress={()=>void run()} className="rounded-xl bg-subtle px-3 py-3">
         <Text className="text-center text-base font-t3-medium text-primary">{busy?t("停止","Stop"):ready?t("安装更新","Install"):offer?t("下载并安装","Download and install"):t("检查更新","Check for updates")}</Text>
@@ -89,8 +89,8 @@ export function PersonalUpdate() {
       <Text className="text-sm text-foreground-muted">{t("连接电脑后显示常驻通知，可能增加耗电。划掉应用即可停止。","Shows a notification while connected and may use more battery. Swipe the app away to stop.")}</Text>
     </View>
     <View className="gap-3 rounded-[24px] bg-grouped-card p-4">
-      <Text className="text-base font-t3-medium text-foreground">{t("支持 Agent Weave","Support Agent Weave")}</Text>
-      <Text className="text-sm text-foreground-muted">{t("如果 Agent Weave 对你有帮助，欢迎在 GitHub 上给我们一个 Star！","If Agent Weave helps you, consider giving us a star on GitHub!")}</Text>
+      <Text className="text-base font-t3-medium text-foreground">{t("支持 AgentWeave","Support AgentWeave")}</Text>
+      <Text className="text-sm text-foreground-muted">{t("如果 AgentWeave 对你有帮助，欢迎在 GitHub 上给我们一个 Star！","If AgentWeave helps you, consider giving us a star on GitHub!")}</Text>
       <StarLink />
     </View>
   </>;

@@ -36,6 +36,14 @@
     "common/shared/update-panel.js",
     "common/shared/update-panel.css"
   ],
+  "branding": [
+    "docs/images/agent-weave.svg",
+    "tools/icons.cjs",
+    "common/branding.py",
+    "common/icons",
+    "linux/agent-weave.png",
+    "mobile/android/apply_android.py"
+  ],
   "windows-native-branding": [
     "windows/native_brand.py",
     "windows/branding/build.mjs",

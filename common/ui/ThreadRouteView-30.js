@@ -200,7 +200,7 @@ function LocalCtxButton({env,tid,project,ctx,start}){
 
    }
   }else if(mode!=='error')body+='\n自动加载 0 条记忆。关闭共享记忆、工作衔接、历史和 Chat 检索提示。';
-  body+='\n提到记忆时会提醒模型使用 Agent Weave 记忆管理，只有明确要求写文件时才把记忆写入项目文件。';
+  body+='\n提到记忆时会提醒模型使用 AgentWeave 记忆管理，只有明确要求写文件时才把记忆写入项目文件。';
   body+='\n已进入当前对话的内容仍保留，切换 Agent 时仍可交接本对话。';
   put(body);view('info')
  });
@@ -355,7 +355,7 @@ function LocalGoalPanel(p){
      h('button',{type:'button','aria-pressed':!nativeChoice,onClick:()=>setNativeChoice(false),disabled:!!pending},'按轮执行'),
      h('button',{type:'button','aria-pressed':nativeChoice,onClick:()=>setNativeChoice(true),disabled:!!pending},'Codex 原生')),
    managed&&(editing||mode==='resume'||mode==='replace')&&h('div',{className:'lgu-rounds'},
-    h('div',null,h('strong',null,'Agent Weave 管理 · '+(p.model||'当前模型')),
+    h('div',null,h('strong',null,'AgentWeave 管理 · '+(p.model||'当前模型')),
      h('span',null,'最多执行')),
     h('div',{className:'lgu-choice',role:'group','aria-label':'最多执行轮数'},lgRoundOptions().map(n=>h('button',{key:n,type:'button','data-rounds':n,'aria-pressed':limit===n,disabled:!!pending||mode==='replace',onClick:()=>setLimit(n)},n+' 轮'))),
     h('p',null,'单项受阻时先推进其他可做的工作。需要你决定才能继续时暂停，可带答复继续。每轮消耗当前模型额度，完成或达到上限即停。')),

@@ -38,9 +38,15 @@ Git tracks source. Preserve local work before switching checkouts. The installer
 
 On Windows, use `.\install.ps1 -Action restore-backup -Snapshot ID -Destination C:\Recovery\NewFolder`. Check `cleanup-preview` before running `cleanup` manually.
 
+## Shared icons
+
+The display name is `AgentWeave`. The [SVG](images/agent-weave.svg) supplies the close-up for Windows, Linux, Web and Android. The Android splash uses its full canvas. If the framing changes, update the [generator](../tools/icons.cjs) with it.
+
+Only asset regeneration requires Node.js and `sharp@0.35.6`. Run `node tools/icons.cjs` from the repository root, then `node tools/icons.cjs --check` to verify the outputs. Regular builds use the checked-in assets.
+
 ## Optional Windows name, version and icon
 
-New installations use the signed upstream runtime by default. To build a separate **unsigned** Agent Weave.exe with native Windows branding, run these commands in the checkout. Windows may report an unknown publisher. The signed upstream executable remains available in the release directory.
+New installations use the signed upstream runtime by default. To build a separate **unsigned** AgentWeave.exe with native Windows branding, run these commands in the checkout. Windows may report an unknown publisher. The signed upstream executable remains available in the release directory.
 
 ~~~powershell
 npm ci --ignore-scripts --prefix windows/branding

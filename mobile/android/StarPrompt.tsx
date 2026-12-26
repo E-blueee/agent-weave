@@ -129,7 +129,7 @@ export function SettingsStarPrompt({ children }: { children: ReactNode }) {
               <IconStarFilled size={26} color="#e99a0b" />
             </View>
             <Text accessibilityRole="header" className="text-center text-xl font-t3-medium text-foreground">
-              {zh ? "喜欢 Agent Weave 吗？" : "Enjoying Agent Weave?"}
+              {zh ? "喜欢 AgentWeave 吗？" : "Enjoying AgentWeave?"}
             </Text>
             <Text className="mt-2 text-center text-base text-foreground-muted">
               {zh ? "如果觉得好用，欢迎在 GitHub 上给我们点个 Star！" : "If it helps you, give us a star on GitHub!"}

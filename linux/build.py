@@ -1,5 +1,6 @@
 """Kylin/Linux x86_64 AppImage packaging and launcher defaults."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -29,13 +30,30 @@ def unpack(path, folder):
     return folder / "squashfs-root"
 
 
+def brand_entry(app):
+    from common.branding import ICONS, NAME as display_name
+    entry = app / "t3code.desktop"
+    if entry.is_file() and not entry.is_symlink():
+        text = entry.read_text(encoding="utf8")
+        text = re.sub(r'^(Name|Comment)=T3 Code', r'\1=' + display_name, text, flags=re.M)
+        entry.write_text(text, encoding="utf8")
+    # Both .DirIcon and t3code.png reference the hicolor tree. Keep the
+    # upstream icon ID and relative links, but never write through a symlink.
+    root = app.resolve()
+    for size in (16, 22, 24, 32, 48, 64, 128, 256, 512):
+        icon = root / "usr/share/icons/hicolor" / f"{size}x{size}/apps/t3code.png"
+        if icon.resolve() != icon or not icon.is_file():
+            raise ValueError("Unexpected Linux icon path: " + str(icon))
+        icon.write_bytes((ICONS / f"{size}.png").read_bytes())
+
+
 def python_exe():
     return sys.executable
 
 
 def notify(message):
     if shutil.which("notify-send"):
-        subprocess.run(["notify-send", "Agent Weave", message])
+        subprocess.run(["notify-send", "AgentWeave", message])
 
 
 def run():

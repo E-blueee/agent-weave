@@ -567,7 +567,7 @@
     if (tab === "设置") {
       const languages = select(
         [
-          ...(data.canFollowT3 ? [["auto", pick("跟随 Agent Weave", "Follow Agent Weave")]] : []),
+          ...(data.canFollowT3 ? [["auto", pick("跟随 AgentWeave", "Follow AgentWeave")]] : []),
           ["en", "English"],
           ["zh-CN", "简体中文"],
         ],
@@ -700,7 +700,7 @@
       main.append(
         muted(
           t(
-            "目录跟随 Agent Weave 名称。重新关联只改变记忆指向，请在 Agent Weave 同步更新工作路径。复制项目需要分配独立标识。",
+            "目录跟随 AgentWeave 名称。重新关联只改变记忆指向，请在 AgentWeave 同步更新工作路径。复制项目需要分配独立标识。",
           ),
         ),
       );
@@ -837,8 +837,8 @@
                 muted(
                   r.title +
                     pick(
-                      " · 仅表示 Agent Weave 正在处理对话，不代表后台进程状态",
-                      " · Agent Weave is processing this thread. Background tasks may differ.",
+                      " · 仅表示 AgentWeave 正在处理对话，不代表后台进程状态",
+                      " · AgentWeave is processing this thread. Background tasks may differ.",
                     ),
                 ),
               ),

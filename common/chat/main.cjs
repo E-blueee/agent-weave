@@ -232,7 +232,7 @@
   }
   ipcMain.handle(channel,async(event,a)=>{
     const host=event.sender,frame=event.senderFrame;
-    if(!frame||frame!==host.mainFrame||!/^t3code:\/\/app(?:\/|$)/.test(frame.url))return {error:'仅 Agent Weave 主界面可用'};
+    if(!frame||frame!==host.mainFrame||!/^t3code:\/\/app(?:\/|$)/.test(frame.url))return {error:'仅 AgentWeave 主界面可用'};
     const win=BrowserWindow.fromWebContents(host);
     if(!win||win.webContents!==host)return {error:'不是主窗口'};
     try{

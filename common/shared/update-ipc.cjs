@@ -35,9 +35,9 @@
      install?(zh?'下载并安装':'Download and install'):(zh?'回退版本':'Roll back');
     const channel=switching?(zh?'源码分支将从 '+previous.channel+' 切换到 '+previous.target+'。':
      'The checkout will switch from '+previous.channel+' to '+previous.target+'. '):'';
-    const answer=await dialog.showMessageBox(parent,{type:'question',title:'Agent Weave',
-     message:ok+' · '+tag,detail:channel+(zh?'下次启动 Agent Weave 时生效。不会自动退出，也不会回退聊天记录。':
-     'Applies on next launch. Agent Weave stays open and chat data is unchanged.'),
+    const answer=await dialog.showMessageBox(parent,{type:'question',title:'AgentWeave',
+     message:ok+' · '+tag,detail:channel+(zh?'下次启动 AgentWeave 时生效。不会自动退出，也不会回退聊天记录。':
+     'Applies on next launch. AgentWeave stays open and chat data is unchanged.'),
      buttons:[zh?'取消':'Cancel',ok],cancelId:0,defaultId:0});
     if(answer.response!==1||sender.isDestroyed()||sender.mainFrame!==frame)return {cancelled:true};
    }

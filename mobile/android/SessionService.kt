@@ -64,7 +64,7 @@ class SessionService : Service() {
       val open = PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
       startForeground(21911,builder.setSmallIcon(R.drawable.weave_status)
-        .setContentTitle("agent_weave").setContentIntent(open).setOngoing(true)
+        .setContentTitle(getString(R.string.app_name)).setContentIntent(open).setOngoing(true)
         .setContentText(if (zh) "正在保持电脑连接，可在设置 → 关于中关闭" else "Keeping desktop connected · Settings → About")
         .setOnlyAlertOnce(true).build())
       val ctx = context.get()

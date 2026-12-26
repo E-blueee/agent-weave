@@ -7,6 +7,7 @@ import tempfile
 from unittest.mock import patch
 import zipfile
 
+import publish
 import release
 
 revision = 'a' * 40
@@ -21,9 +22,9 @@ def rejected(fn, *args):
     raise AssertionError('Expected publication to be rejected')
 
 
-def badging(version, build):
+def badging(version, build, label='AgentWeave'):
     return (f"package: name='com.t3tools.t3code.preview' versionCode='{build}' versionName='{version}'\n"
-            "application-label:'agent_weave'\nnative-code: 'arm64-v8a'")
+            f"application-label:'{label}'\nnative-code: 'arm64-v8a'")
 
 
 def publication(root, version, wire, branch):
@@ -37,20 +38,30 @@ def publication(root, version, wire, branch):
         z.writestr(release.SOURCE_ASSET, revision)
         z.writestr('assets/agent-weave-LICENSE.txt', 'fixture')
     sig = 'Signer #1 certificate SHA-256 digest: ' + 'c'*64
+    previous = badging('2.5.0-p14', 14, 'agent_weave')
+    with patch.object(publish, 'bt', root, create=True), \
+            patch.object(publish.subprocess, 'check_output', side_effect=[previous, previous, badging(version, 15)]):
+        assert publish.identity(root/'previous.apk', previous=True) == 14
+        rejected(publish.identity, apk)
+        assert publish.identity(apk) == 15
     with patch.object(release, 'output', side_effect=[sig, badging(version, 15), sig, badging('0.2.0', 15)]):
         rejected(release.check, apk, root/'previous.apk', root, spec)
+    for stale in ('agent_weave', 'Agent Weave', 'T3 Code Preview'):
+        with patch.object(release, 'output', side_effect=[sig, badging(version, 15, stale), sig, previous]):
+            rejected(release.check, apk, root/'previous.apk', root, spec)
 
     # Exercise verification, tagging, draft checks and publishing without invoking gh.
     def fake(*args):
         if args[0] == root/'apksigner':
             return sig
         if args[0] == root/'aapt2':
-            return badging(version, 15) if args[-1] == apk else badging('2.5.0-p14', 14)
+            return badging(version, 15) if args[-1] == apk else previous
         assert args[0] == 'gh'
         if args[1] == 'release':
             assert args[3] == tag
             if args[2] == 'create':
                 assert ('--prerelease' in args) == preview and args[4] == str(apk)
+                assert args[args.index('--title') + 1] == 'AgentWeave Android ' + version
                 return ''
             assert args[2] == 'view'
             return json.dumps(dict(isDraft=True, databaseId=1))
@@ -123,4 +134,4 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(release, 'ROOT', Path(tm
         with zipfile.ZipFile(apk, 'w'):
             pass
         rejected(release.publish_target, apk, tag)
-print('PASS Android source, protocol, p14 compatibility, stable and dev releases, monotonic build checks')
+print('PASS AgentWeave label, Android source, protocol, p14 compatibility, stable and dev releases, monotonic build checks')

@@ -38,9 +38,15 @@ python -B tools/version.py set 0.3.1 --target all
 
 Windows 示例为 `.\install.ps1 -Action restore-backup -Snapshot ID -Destination C:\Recovery\NewFolder`。手动执行 `cleanup` 前先查看 `cleanup-preview`。
 
+## 各端图标
+
+显示名统一为 `AgentWeave`。使用[同一份 SVG](images/agent-weave.svg) 的近景生成 Windows、Linux、Web 和 Android 图标，展开同一画布得到 Android 远景开屏。更换构图时同步调整[生成脚本](../tools/icons.cjs)中的取景范围。
+
+仅在重新生成图标时需要 Node.js 和 `sharp@0.35.6`。在仓库根目录运行 `node tools/icons.cjs`，再用 `node tools/icons.cjs --check` 核对产物。只安装应用时直接使用已提交的图标。
+
 ## 可选的 Windows 程序名称和图标
 
-首次安装默认使用保留上游签名的程序。要让 Windows 原生界面显示 Agent Weave 的程序名称、版本和图标，可以在仓库根目录执行以下命令。生成的 `Agent Weave.exe` **没有数字签名**，Windows 可能提示未知发布者。上游签名程序仍保留在构建目录中。
+首次安装默认使用保留上游签名的程序。要让 Windows 原生界面显示 AgentWeave 的程序名称、版本和图标，可以在仓库根目录执行以下命令。生成的 `AgentWeave.exe` **没有数字签名**，Windows 可能提示未知发布者。上游签名程序仍保留在构建目录中。
 
 ~~~powershell
 npm ci --ignore-scripts --prefix windows/branding

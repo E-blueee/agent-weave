@@ -10,10 +10,14 @@ stamp=cache/'hashes.json'
 seen=json.loads(stamp.read_text()) if stamp.exists() else {}
 edits={}
 def text(p):return (base/p).read_text()
+def cache_key(p):
+    # Leave v26 basenames intact for existing overlay caches. The pre-v26
+    # fallbacks use the same filenames but have different contents.
+    return 'mipmap-anydpi-'+p.name if p.parent.name=='mipmap-anydpi' else p.name
 def edit(file,pattern=None):
     p=(app/file).resolve()
     if app.parent.parent not in p.parents:raise ValueError(file)
-    key=p.name
+    key=cache_key(p)
     orig=cache/key
     if p.is_file():
         digest=hashlib.sha256(p.read_bytes()).hexdigest()
@@ -75,25 +79,31 @@ edits[p]='import { PersonalUpdate } from "./PersonalUpdate";\n'+insert(s,"      
 edits[edit(settings+"PersonalUpdate.tsx")[0]]=text("PersonalUpdate.tsx")
 edits[edit(settings+"UpdateTransfer.ts")[0]]=text("UpdateTransfer.ts")
 p,s=edit('app.config.ts','621bff188bb818f69f62bade4a0a5bbf44db99ce68d08231da45b65bca64706f')
-s=s.replace('appName: "T3 Code Preview"','appName: "agent_weave"')
+s=s.replace('appName: "T3 Code Preview"','appName: "AgentWeave"')
 edits[p]=s.replace('version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.5.0"',f'version: "{spec["version"]}"')
 p,s=edit(main+'res/values/strings.xml','ddcc6432b6ebbf0723b6dec8e1c8b8265b3ff75feb744f5c85b6321636f2ac13')
-edits[p]=s.replace('>T3 Code Preview<','>agent_weave<')
+edits[p]=s.replace('>T3 Code Preview<','>AgentWeave<')
 p,s=edit(main+'res/drawable/splashscreen_logo.xml','a6cdccd1e1f2660a42a4fa72e61fbf9d58acbd809050cdda8e73d56104f96799')
-edits[p]='<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/weave_logo" android:inset="18%"/>\n'
+edits[p]='<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/weave_splash" android:inset="18%"/>\n'
+edits[edit(main+'res/values/weave_icon_colors.xml')[0]]='<resources><color name="weave_icon_background">#0D1133</color></resources>\n'
 for kind,digest in [('ic_launcher','4695650219221a8a70d9aa16e683ddfc6587c52ebb465aa43508c94bc9fd6d34'),
                     ('shortcut_icon','acd814ce04376a44cdf9680108d008442258f98447bd29748d8c3a76b89aa97d')]:
     for suffix in ('','_round'):
-        p,_=edit(main+'res/mipmap-anydpi-v26/'+kind+suffix+'.xml',digest)
+        name=kind+suffix+'.xml'
+        p,_=edit(main+'res/mipmap-anydpi/'+name)
+        edits[p]='<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/weave_logo" android:gravity="fill"/>\n'
+        p,_=edit(main+'res/mipmap-anydpi-v26/'+name,digest)
+        # Fit the edge-to-edge mark into the center 72 of the 108 dp layer.
         edits[p]='''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@android:color/white"/>
-    <foreground><inset android:drawable="@drawable/weave_logo" android:inset="12%"/></foreground>
+    <background android:drawable="@color/weave_icon_background"/>
+    <foreground><inset android:drawable="@drawable/weave_logo" android:inset="16.66%"/></foreground>
 </adaptive-icon>
 '''
-logo=app/main/'res/drawable-nodpi/weave_logo.png'
-logo.parent.mkdir(exist_ok=True)
-icon=(base.parents[1]/'common/icons/512.png').read_bytes()
-if not logo.exists() or logo.read_bytes()!=icon:logo.write_bytes(icon)
+icons=base.parents[1]/'common/icons'
+drawables=app/main/'res/drawable-nodpi'
+icon=(icons/'512.png').read_bytes()
+images={drawables/'weave_logo.png': icon, drawables/'weave_splash.png': (icons/'splash.png').read_bytes(),
+        app/'src/components/weave-logo.png': icon}
 edits[edit(main+'res/drawable/weave_status.xml')[0]]=text('weave_status.xml')
 edits[edit(main+'assets/agent-weave-LICENSE.txt')[0]]=(base.parents[1]/'LICENSE').read_text()
 edits[edit(main+SOURCE_ASSET)[0]]=source_stamp()+'\n'
@@ -184,7 +194,7 @@ p,s=edit(features+"home/home-list-options.ts","aa54a3ecb277c6bf8ffa003f13f137715
 edits[p]=s.replace("updateOptions({ selectedEnvironmentId: value });",
     "if (value !== options.selectedEnvironmentId) updateOptions({ selectedEnvironmentId: value, selectedProjectKey: null });")
 p,s=edit(features+"layout/workspace/WorkspaceListHeader.android.tsx","f09080b17748f34de2928685ab719d010cde2bd6c495ca6c708f9eb4b232687a")
-s=insert(s.replace('title="T3 Code"','title="agent_weave"'),"  const gt = useGT();","  const projectViewAction = useProjectViewAction();\n")
+s=insert(s.replace('title="T3 Code"','title="AgentWeave"'),"  const gt = useGT();","  const projectViewAction = useProjectViewAction();\n")
 edits[p]='import { useProjectViewAction } from "../../home/ProjectViewSwitch";\n'+insert(s,"                  ...props.filter.items,", "                  projectViewAction,\n")
 for key,source in list(edits.items()):
     if key.name in ("HomeScreen.tsx","ThreadNavigationSidebar.tsx"):
@@ -208,16 +218,14 @@ from folder_order import apply_folder_order
 apply_folder_order(edit, edits)
 # The chat header uses a separate wordmark and the onboarding screen uses
 # Metro assets. Keep internal deep links, app id and relay names unchanged.
-brand=app/'src/components/weave-logo.png'
-if not brand.exists() or brand.read_bytes()!=icon:brand.write_bytes(icon)
 p,_=edit('src/components/brandAssets.ts','b680d74930bf476fff56c69db42fbf7c0cf158ae6a777fee4f45c99bd10b29f0')
 edits[p]='export const T3_CODE_BRAND_MARK_SOURCE = require("./weave-logo.png");\n'
 p,s=edit('src/components/CompactBrandTitle.tsx','7611dd15cb0f65d440d020a5b9a761813c11ca42ac5468d7c704c96030f0c7a5')
 s=s.replace('import { T3Wordmark } from "./T3Wordmark";','import { Image } from "expo-image";\nimport { T3_CODE_BRAND_MARK_SOURCE } from "./brandAssets";')
 s=s.replace('<T3Wordmark colorClassName="accent-icon" height={Math.round(15 * scale)} />',
             '<Image source={T3_CODE_BRAND_MARK_SOURCE} style={{width:26*scale,height:26*scale,borderRadius:6*scale}} />')
-s=s.replace('WORDMARK_SUFFIX = "Code"','WORDMARK_SUFFIX = "agent_weave"').replace('fontSize: 21 * scale','fontSize: 17 * scale')
-edits[p]=s.replace('T3 Code, Threads','agent_weave, Threads').replace('resolveMobileStageLabel(Constants.expoConfig?.extra?.appVariant)','Platform.OS === "android" ? null : resolveMobileStageLabel(Constants.expoConfig?.extra?.appVariant)')
+s=s.replace('WORDMARK_SUFFIX = "Code"','WORDMARK_SUFFIX = "AgentWeave"').replace('fontSize: 21 * scale','fontSize: 17 * scale')
+edits[p]=s.replace('T3 Code, Threads','AgentWeave, Threads').replace('resolveMobileStageLabel(Constants.expoConfig?.extra?.appVariant)','Platform.OS === "android" ? null : resolveMobileStageLabel(Constants.expoConfig?.extra?.appVariant)')
 for file,digest in [
     ('src/components/BrandMark.tsx','90cc49f15b5b2eff89465e2b177475b1ec0b92b602fe6be7579a47a084ff6aad'),
     ('src/features/home/HomeRouteScreen.tsx','98ea786566f202c02e610aa39a40b5990aa78438e00b6d157a748f4f135ee318'),
@@ -225,13 +233,16 @@ for file,digest in [
     ('src/features/layout/workspace/WorkspaceRootScreen.tsx','9d95ae2106a7078c18490011ba73044aa55094d43b8d50b4d7ac1ea9d7f41413'),
 ]:
     p,s=edit(file,digest)
-    edits[p]=s.replace("T3 Code","agent_weave")
+    edits[p]=s.replace("T3 Code","AgentWeave")
 stage_assets(app)
+for p,data in images.items():
+    p.parent.mkdir(parents=True,exist_ok=True)
+    if not p.exists() or p.read_bytes()!=data:p.write_bytes(data)
 for p,s in edits.items():
     p.parent.mkdir(parents=True,exist_ok=True)
     if not p.exists() or p.read_text()!=s:
         temp=p.with_name(p.name+'.tp-stage')
         with temp.open('x') as file:file.write(s)
         temp.replace(p)
-    seen[p.name]=hashlib.sha256(p.read_bytes()).hexdigest()
+    seen[cache_key(p)]=hashlib.sha256(p.read_bytes()).hexdigest()
 stamp.write_text(json.dumps(seen))

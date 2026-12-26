@@ -122,7 +122,7 @@ jobs:
           }
           check_head
           dist="$RUNNER_TEMP/source"
-          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Agent Weave $TAG" \
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "AgentWeave $TAG" \
             --notes-file "$dist/notes.md" "$dist"/*.zip "$dist"/*.tar.gz "$dist/SHA256SUMS"
           gh release download "$TAG" --dir "$RUNNER_TEMP/verify" --pattern 'Agent-Weave-*' --pattern SHA256SUMS
           cmp "$dist/SHA256SUMS" "$RUNNER_TEMP/verify/SHA256SUMS"

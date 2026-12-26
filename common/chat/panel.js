@@ -87,7 +87,7 @@ const t3ChatPane=(()=>{
   let current=null;
   const active=()=>current?.id||current?.project||'';
   const changed=()=>window.dispatchEvent(new Event('project-chat-active'));
-  const call=(c,op,args={})=>api.request({op,token:c.token,...args}).catch(()=>({error:'无法连接 Agent Weave 桌面'}));
+  const call=(c,op,args={})=>api.request({op,token:c.token,...args}).catch(()=>({error:'无法连接 AgentWeave 桌面'}));
   function close(){
     const c=current;if(!c)return;
     current=null;c.clean();c.panel.remove();call(c,'close');changed();
@@ -167,7 +167,7 @@ const t3ChatPane=(()=>{
     const btn=(s,tip,click,k='')=>{
       const b=el('button',k,s);b.type='button';b.title=tip;b.onclick=click;bar.append(b);return b;
     };
-    btn('‹ 返回','返回 Agent Weave 对话',close);
+    btn('‹ 返回','返回 AgentWeave 对话',close);
     const title=el('span','pc-label',label);title.title=label;
     bar.append(el('span','pc-badge','Chat'),title,note);
     btn('刷新','重新加载同一条 ChatGPT 对话，查看其他设备的新回复',()=>call(c,'refresh'));
