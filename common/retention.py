@@ -30,7 +30,14 @@ def _local(path):
 
 
 def _directory(path):
-    _need(stat.S_ISDIR(_local(path).st_mode) and path.resolve() == path.absolute())
+    _need(stat.S_ISDIR(_local(path).st_mode))
+    if path.resolve() != path.absolute():
+        # Windows TEMP can contain a DOS short name. Allow an alias only
+        # after checking every ancestor for junctions and other redirects.
+        _need(os.name == 'nt' and '..' not in path.parts)
+        for parent in path.absolute().parents:
+            _need(stat.S_ISDIR(_local(parent).st_mode))
+        _need(path.samefile(path.resolve(strict=True)))
 
 
 def _adapter(app):

@@ -86,7 +86,10 @@ def smoke(src,platform):
         first=deploy.state()['current']
         ver=deploy.release(first)
         if target().NAME == platform:
-            assert (root/'build-receipts'/(first+'.sha256')).is_file(), 'Missing build receipt'
+            from common import retention
+            adapter = retention._adapter(deploy)
+            signature, _, _ = retention._inventory(ver, adapter.mounts(), True)
+            assert retention._read_receipt(deploy, first) == signature, 'Invalid build receipt'
         assert deploy.status()['source']['platform']==platform
         # Pre-split builds don't carry source metadata and remain valid rollbacks.
         (ver/'source.json').unlink()
