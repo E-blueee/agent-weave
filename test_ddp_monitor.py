@@ -11,6 +11,7 @@ import time
 root=Path(__file__).resolve().parent
 sys.path[:0]=[str(root/'common/services'),str(root/('windows' if sys.platform=='win32' else 'linux'))]
 with tempfile.TemporaryDirectory() as folder:
+    folder=str(Path(folder).resolve())
     os.environ['HOME']=os.environ['USERPROFILE']=folder
     os.environ.pop('T3_LIVE_ALERTS',None)
     import backend, monitor
@@ -22,15 +23,21 @@ with tempfile.TemporaryDirectory() as folder:
     if sys.platform!='linux':
         # The remote reader checks /proc/self/fd on Linux. Replay only its
         # response on other hosts, keeping the real rank and grouping logic.
-        def fixture_tail(path,cursor,limit_bytes=None):
+        # Windows may expand a short temp path when resolving the peer log.
+        # Compare paths with native semantics, preserving the fixture's key.
+        def fixture_logpath(path):
             p=Path(path)
-            assert p.resolve().parent==Path(folder).resolve()
+            return path if p.suffix=='.log' and p.resolve().parent==Path(folder) else ''
+        def fixture_tail(path,cursor,limit_bytes=None):
+            assert fixture_logpath(path)
+            p=Path(path)
             data=p.read_bytes()
             start=cursor[1] if cursor else 0
             if limit_bytes:start=max(start,len(data)-limit_bytes)
             st=p.stat()
             return dict(cursor=[p.name,len(data),st.st_mtime_ns],start=start,
                         delta=base64.b64encode(data[start:]).decode(),modified=st.st_mtime,header='')
+        probe.logpath=fixture_logpath
         probe.tail=fixture_tail
     token='run_1234567890_1234'
     def job(rank, pid, run=token, pipe=False):
