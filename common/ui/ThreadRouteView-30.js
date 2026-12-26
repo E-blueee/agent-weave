@@ -1,31 +1,4 @@
-;// Same strict frame in the renderer and runtime. No evaluation of generated commands.
-function lgRoundOptions(){return [5,10,20,40]}
-function lgMaxRounds(){return lgRoundOptions().at(-1)}
-// T3GoalWorkFirstV1
-function lgFrame(objective,id,step,limit){
- return '【T3 持续目标 · '+step+'/'+limit+' · '+id+'】\n'+objective+
-  '\n\n【本轮要求】先核对已有成果，在原目标和已授权范围内继续。某一步受阻时，暂存该项，先做其他可独立完成的工作或验证可行替代方案。不得代替用户授权、改变验收标准或重复失败操作。用户要求暂停时立即停。'+
-  '回复末行只写一个标记。已核验达标写 [T3:DONE]。仍有具体可推进的工作，说明进展和下一步，写 [T3:NEXT]。只有剩余工作都依赖用户决定、授权或缺少必要条件时才写 [T3:BLOCKED]。有未决事项时，在标记上一行写「待确认：」和具体问题，即使其他工作还能继续。不要为凑轮次空转。';
-}
-function lgLegacyFrame(objective,id,step,limit){
- return '【T3 持续目标 · '+step+'/'+limit+' · '+id+'】\n'+objective+
-  '\n\n【本轮要求】在当前权限和用户要求内推进目标，先核对已有成果，不重复执行。回复末行单独写一个标记：已核验完成写 [T3:DONE]；需要用户决定、授权或遇到阻塞写 [T3:BLOCKED]；有明确进展且仍可自主推进写 [T3:NEXT]。禁止仅为延长工作而继续。';
-}
-function lgRead(msg){
- if(msg?.role!=='user'||msg.attachments?.length||!msg.text?.startsWith('【T3 持续目标 · ')||msg.text.length>8600)return;
- const match=/^【T3 持续目标 · ([1-9]\d?)\/([1-9]\d?) · ([0-9a-f]{16})】\n([\s\S]+)\n\n【本轮要求】/.exec(msg.text);
- if(!match)return;
- const [,a,b,id,objective]=match,step=Number(a),limit=Number(b);
- if(step>limit||!lgRoundOptions().includes(limit)||!objective.trim()||Array.from(objective).length>4000||(msg.text!==lgFrame(objective,id,step,limit)&&msg.text!==lgLegacyFrame(objective,id,step,limit)))return;
- if(step===1?(msg.createdBy!=='user'||!['web','mobile'].includes(msg.creationSource)):
-   (msg.createdBy!=='agent'||msg.creationSource!=='server'||msg.id!=='t3goal-'+id+'-'+step))return;
- return {objective,id,step,limit};
-}
-function lgResult(messages,runId){
- const last=messages.findLast(m=>m.runId===runId&&m.role==='assistant'&&m.text?.trim());
- if(!last||last.streaming)return '';
- return /^\[T3:(DONE|NEXT|BLOCKED)\]$/.exec(last.text.trim().split('\n').at(-1).trim())?.[1]||'';
-}
+;/*TP_GOAL_FRAME*/
 function lgDismissKey(env,thread){return 't3.goal.closed.v1:'+JSON.stringify([env,thread])}
 // T3GoalElapsedV1. T3 decodes DateTimeUtc to an Effect value in thread snapshots.
 function lgMillis(stamp){
@@ -49,14 +22,15 @@ function LocalCumulativeClock({goal}){
 }
 // T3GoalBlockV1. An ordinary message never grants authority to start more rounds.
 function lgFollowup(data,run,instance){
- const later=data.runs.filter(r=>r.ordinal>run.ordinal&&r.status!=='rolled_back')
+ const later=data.runs.filter(r=>r.ordinal>run.ordinal&&r.status!=='rolled_back'&&!r.restartContinuationOfRunId)
   .reduce((last,r)=>!last||last.ordinal<r.ordinal?r:last,null);
  if(!later||later.modelSelection?.instanceId!==instance)return null;
  const message=data.messages.find(m=>m.role==='user'&&m.runId===later.id&&m.id===later.userMessageId);
  if(!message||message.createdBy!=='user'||!['mobile','web'].includes(message.creationSource)||lgRead(message))return null;
- const active=['starting','preparing','running','queued','waiting'].includes(later.status);
- const signal=later.status==='completed'?lgResult(data.messages,later.id):'';
- return {id:later.id,active,signal,status:later.status};
+ const tail=lgRestartChain(data.runs,data.messages,later).at(-1)||later;
+ const active=['starting','preparing','running','queued','waiting'].includes(tail.status);
+ const signal=tail.status==='completed'?lgResult(data.messages,tail.id):'';
+ return {id:tail.id,active,signal,status:tail.status};
 }
 const lgAnswerSep='\n\n【本次继续的补充答复】\n';
 // Only display the pending item from the same run as the final signal.
@@ -75,16 +49,17 @@ function lgQuestion(messages,runId){
 function lgView(data,instance,closed,now){
  if(!data?.runs?.length||!data?.messages?.length)return null;
  const {runs,messages}=data;
- let frame,run;
+ let frame,root;
  for(let i=messages.length-1;i>=0;i--){
   const m=messages[i];if(!m.text?.startsWith('【T3 持续目标 · '))continue;
   const f=lgRead(m);if(!f)continue;
   const r=runs.find(x=>x.id===m.runId&&x.userMessageId===m.id&&x.status!=='rolled_back');
   if(!r||r.modelSelection?.instanceId!==instance)continue;
   if(f.id===closed)return null;
-  run=r;frame=f;break;
+  root=r;frame=f;break;
  }
  if(!frame)return null;
+ const run=lgRestartChain(runs,messages,root).at(-1)||root;
  const result=lgResult(messages,run.id);
  let status='paused',note='';
  if(['starting','preparing','running','queued'].includes(run.status))status='active';
@@ -108,16 +83,21 @@ function lgView(data,instance,closed,now){
     follow.status==='completed'?'普通对话已更新。请核对进展后决定是否继续目标。':'后续消息未完成，请核对后再继续。';
   }
  }
- const ids=new Set();
+ const ids=new Set(),roots=new Set();
  let previousId=null,completedMs=0;
  for(const m of messages){
-  if(m.role!=='user'||!m.text?.startsWith('【T3 持续目标 · ')||lgRead(m)?.id!==frame.id)continue;
+  const f=lgRead(m);if(!f||f.id!==frame.id)continue;
   const r=runs.find(x=>x.id===m.runId&&x.userMessageId===m.id);
-  if(!r||ids.has(r.id)||r.status==='rolled_back'||r.modelSelection?.instanceId!==instance)continue;
-  if(status==='active'&&r.status==='completed'&&lgRead(m)?.step===frame.step-1)previousId=r.id;
-  ids.add(r.id);
-  const start=lgMillis(r.startedAt),end=lgMillis(r.completedAt);
-  if(Number.isFinite(start)&&Number.isFinite(end)&&end>start)completedMs+=end-start;
+  if(!r||roots.has(r.id)||r.status==='rolled_back'||r.modelSelection?.instanceId!==instance)continue;
+  roots.add(r.id);
+  const stepRuns=lgRestartChain(runs,messages,r),tail=stepRuns.at(-1)||r;
+  if(status==='active'&&tail.status==='completed'&&f.step===frame.step-1)previousId=tail.id;
+  for(const g of stepRuns){
+   if(ids.has(g.id))continue;
+   ids.add(g.id);
+   const start=lgMillis(g.startedAt),end=lgMillis(g.completedAt);
+   if(Number.isFinite(start)&&Number.isFinite(end)&&end>start)completedMs+=end-start;
+  }
  }
  // Count explicit per-turn input and output only. Context size is not usage.
  const attempts=new Map((data.attempts||[]).filter(a=>ids.has(a.runId)).map(a=>[a.id,a.runId]));
@@ -128,7 +108,7 @@ function lgView(data,instance,closed,now){
   if(!Number.isSafeInteger(usage?.inputTokens)||!Number.isSafeInteger(usage?.outputTokens)||usage.inputTokens<0||usage.outputTokens<0){valid=false;break}
   tokens+=usage.inputTokens+usage.outputTokens;reported.add(attempts.get(turn.runAttemptId));
  }
- const tokensUsed=valid&&ids.size===frame.step&&reported.size===ids.size?tokens:undefined;
+ const tokensUsed=valid&&roots.size===frame.step&&reported.size===ids.size?tokens:undefined;
  const pendingId=follow?(follow.signal==='BLOCKED'?follow.id:null):
   needsAnswer||result==='NEXT'&&run.status==='completed'?run.id:previousId;
  const question=pendingId?lgQuestion(messages,pendingId):'';
@@ -219,7 +199,8 @@ function LocalCtxButton({env,tid,project,ctx,start}){
     }catch(e){body+='\n无法估算 · '+e.message}
 
    }
-  }else if(mode!=='error')body+='\n自动附加 0 条。关闭共享记忆、工作衔接、历史和 Chat 检索提示。';
+  }else if(mode!=='error')body+='\n自动加载 0 条记忆。关闭共享记忆、工作衔接、历史和 Chat 检索提示。';
+  body+='\n提到记忆时会提醒模型使用 Agent Weave 记忆管理，只有明确要求写文件时才把记忆写入项目文件。';
   body+='\n已进入当前对话的内容仍保留，切换 Agent 时仍可交接本对话。';
   put(body);view('info')
  });
@@ -247,7 +228,7 @@ function LocalCtxButton({env,tid,project,ctx,start}){
     h('nav',null,button('返回',()=>view('')),button('加入草稿 · '+picks.length,insert,'primary',!picks.length||!ctx.current.canEdit))):
    h(Z.Fragment,null,
     row('team','自动匹配共享记忆，适合延续项目工作。'),
-    row('native','沿用当前对话，关闭本地自动附加内容。'),
+    row('native','沿用当前对话，关闭本地记忆和历史检索提示。'),
     row('review','在同一项目新开空白草稿，不带入原对话。'),
     h('footer',null,button(page==='info'?'收起详情':'本轮附加内容',inspect),button('手动引用记忆',chooseNotes,'link',!ctx.current.canEdit||!project)),
     page==='info'&&h('div',{className:'details'},info),
@@ -400,13 +381,13 @@ function T3QuickHost({control,parent,panel,start,available,messages}) {
    el?.focus({preventScroll:true})});
  }
  function show(selection){
-  if(!selection?.text?.trim())return;
-  if(guard.current){setFold(false);return}
+  if(!available||!selection?.text?.trim())return false;
+  if(guard.current){setFold(false);return false}
   if(!note)previous.current=document.activeElement;
   setTip(null);
   if(note?.text===selection.text&&note?.messageId===selection.messageId){setFold(false);focusPanel();return}
   if(note&&!chat&&question.trim()){
-   setFold(false);setIssue('小窗里还有未发送的问题。请先发送或关闭，再换一段选文。');focusPanel();return;
+   setFold(false);setIssue('小窗里还有未发送的问题。请先发送或关闭，再换一段选文。');focusPanel();return false;
   }
   ++version.current;
   setQuestion('');setIssue('');setChat(null);setFold(false);setWide(false);
@@ -493,7 +474,7 @@ function T3QuickHost({control,parent,panel,start,available,messages}) {
  if(!tip&&!note)return null;
  return X9.createPortal(h(Z.Fragment,null,
   tip&&available&&h('button',{type:'button',className:'t3q-tip',style:{left:Math.max(8,Math.min(innerWidth-126,tip.rect.left)),top:tip.rect.top>48?tip.rect.top-43:Math.min(innerHeight-44,tip.rect.bottom+6)},
-    onMouseDown:e=>e.preventDefault(),onClick:()=>{show(tip);window.getSelection()?.removeAllRanges()}},badge,'小窗追问'),
+    onMouseDown:e=>e.preventDefault(),onClick:()=>{if(show(tip)!==false)window.getSelection()?.removeAllRanges()}},badge,'小窗追问'),
   note&&h('section',{ref:box,role:'dialog','aria-label':'小窗追问','aria-modal':false,tabIndex:-1,className:'t3q-window'+(chat?' is-chat':'')+(fold?' is-folded':'')+(wide?' is-wide':''),
    onKeyDown:e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!e.nativeEvent.isComposing&&!document.querySelector('[role="menu"],[role="listbox"],dialog[open]')){
     e.stopPropagation();e.preventDefault();close()}},
@@ -556,7 +537,53 @@ function tdrAccepted(ticket,id){
  ticket.id=id;
  const key=JSON.stringify([ticket.thread.environmentId,ticket.thread.threadId]);
  if(tdrUpdates.size>64)tdrUpdates.delete(tdrUpdates.keys().next().value);
- tdrUpdates.set(key,{id,path:ticket.path,at:Date.now()})
+ tdrUpdates.set(key,{id,path:ticket.path,at:Date.now()});
+ ticket.done?.()
+}
+async function tdrPrepareMerge(thread,env,phase,pendingApprovals,composer,prompt){
+ const bridge=typeof window!=='undefined'?window.t3DocReview:null;
+ const environmentId=thread?.environmentId??env;
+ const sessions=bridge?.sessions?.get(JSON.stringify([environmentId,thread?.id]));
+ if(!sessions?.size)return null;
+ let controller=null,state=null;
+ for(const item of sessions.values()){
+   const current=item.status();
+   if(current.notes>0){controller=item;state=current;break}
+ }
+ if(!controller)return null;
+ const blocked=state.busy?'批注正在提交，请稍候':state.draft?'请先保存或取消当前批注，再发送':state.drag?'请先完成或取消当前框选，再发送':'';
+ if(blocked){controller.notice(blocked);return {blocked:true}}
+ const ctx=composer?.getSendContext();
+ if(!ctx||controller.thread?.threadId!==thread?.id||controller.thread?.environmentId!==environmentId){controller.notice('对话已变化，批注未提交');return {blocked:true}}
+ if(phase==='running'||phase==='connecting'||pendingApprovals||ctx.answeringPendingUserInput||ctx.shownPendingApprovalIds?.length){controller.notice('请等当前任务或确认请求结束后提交');return {blocked:true}}
+ if(!ctx.providerAvailable||ctx.multipleModelSelections!=null){controller.notice('请先选定一个可用的 Agent');return {blocked:true}}
+ if(!controller.claim()){controller.notice('批注正在提交，请稍候');return {blocked:true}}
+ const ticket={thread:controller.thread,path:controller.path,model:ctx.selectedModelSelection,merge:true};
+ let image=null,finished=false;
+ const cleanup=()=>{if(image?.previewUrl?.startsWith('blob:'))URL.revokeObjectURL(image.previewUrl);image=null};
+ ticket.attach=value=>{image=value};
+ ticket.done=()=>{if(finished)return;finished=true;cleanup();controller.complete(ticket.snapshot)};
+ ticket.fail=message=>{if(finished)return;finished=true;cleanup();controller.notice(message||'未发送成功，批注已保留')};
+ ticket.abort=message=>{if(finished)return;finished=true;cleanup();if(message)controller.notice(message)};
+ try{
+   const payload=await controller.prepare(()=>true);
+   const now=composer?.getSendContext(),model=now?.selectedModelSelection;
+   if(!now||controller.thread?.threadId!==thread?.id||controller.thread?.environmentId!==environmentId||
+      now.answeringPendingUserInput||now.shownPendingApprovalIds?.length||
+      model?.instanceId!==ticket.model?.instanceId||model?.model!==ticket.model?.model)
+     throw Error('对话或模型已变化，请核对后重新发送');
+   if(!now.providerAvailable||now.multipleModelSelections!=null)throw Error('请先选定一个可用的 Agent');
+   const trimmed=typeof prompt==='string'?prompt.trim():'';
+   const merged=trimmed?trimmed+'\n\n'+payload.summary:payload.summary;
+   if(composer?.validateProviderInput?.(merged)===false)throw Error('批注和内容太长，请分批提交');
+   ticket.snapshot=payload.snapshot;
+   return {controller,ticket,payload,merged};
+ }catch(err){
+   controller.notice(err?.message||'无法准备批注，请重试');
+   return {blocked:true}
+ }finally{
+   controller.release?.()
+ }
 }
 function tdrWatch(thread,phase,messages){
  const key=JSON.stringify([thread?.environmentId,thread?.threadId]);

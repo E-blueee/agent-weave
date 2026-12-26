@@ -106,3 +106,20 @@
 .rx label.rxWeight input[type=range]{flex:1;accent-color:var(--sea);padding:0;margin:0;height:17px;cursor:pointer}
 .rx .rxLegend button.rxCopy{font-size:11px;padding:2px 5px;color:var(--sea);background:var(--tint)}
 @container(max-width:430px){.rx .rxComparison .rxTrend .rxMetric{flex:1 0 100%;width:100%}.rx .rxComparison .rxTrend>.rxLine>.flex{display:none}.rx .rxComparison .rxTrend>.rxLine{justify-content:space-between}}
+
+.rx .rxArchiveSearch{width:100%;margin:3px 0 9px}
+.rx .rxArchivePick{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere;padding:7px 9px}
+.rx .rxArchivePick .hint{margin-top:3px}
+.rx .rxArchiveGroup>.bar{flex-wrap:nowrap;margin:3px 0}
+.rx .rxArchiveGroup>.bar:first-child{margin:0 8px 5px}
+.rx .rxArchiveGroup>.bar:first-child>.hint{white-space:nowrap}
+.rx .rxStar{font-size:18px;color:var(--dim)}
+.rx .rxStar[aria-pressed=true]{color:#d08d20}
+.rx .rxArchived .rxTrend .rxMetric{display:none}
+.rx .rxArchived>.bar>.rxMetric{max-width:100%;flex:1}
+.rx .rxTabs,.rx .rxArchive>.bar:first-child{background:var(--tint);border-radius:11px;padding:3px;gap:2px}
+.rx .rxTabs button{flex:1}
+.rx :is(.rxTabs,.rxArchive) button[aria-pressed=true]:not(.rxStar){background:var(--bg);box-shadow:0 1px 4px #10182812;color:var(--sea);font-weight:600}
+.rx .rxArchive .rxArchivePick[aria-pressed=true]{background:var(--tint)}
+.rx .rxArchiveGroup strong{overflow-wrap:anywhere;min-width:0}
+.rx .rxArchive[hidden]{display:none}

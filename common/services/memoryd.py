@@ -108,7 +108,7 @@ def status(c, arg):
         one(c, "select count(*) n from notes where state in ('冲突','待确认')")["n"]
         + one(
             c,
-            "select count(*) n from projects where state not in ('正常','已移除','已解除')",
+            "select count(*) n from projects where state not in ('正常','已归档','已移除','已解除')",
         )["n"]
     )
     tid = arg.get("thread", "")

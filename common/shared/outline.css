@@ -1,0 +1,32 @@
+.tm-outline{
+ --toc-line:color-mix(in srgb,currentColor 12%,transparent);
+ --toc-ink:light-dark(#116956,#7bdac1);
+ --toc-hover:color-mix(in srgb,currentColor 6%,transparent);
+ display:flex;align-items:center;position:relative;flex:none;min-width:0;
+ padding:3px 12px;gap:2px;border-bottom:1px solid var(--toc-line);
+ color:var(--foreground);font:13px/1.45 system-ui,sans-serif;
+}
+.tm-outline button{display:flex;min-width:0;align-items:center;cursor:pointer;border-radius:6px;text-align:start}
+.tm-outline button:disabled{opacity:.3;cursor:default}
+.tm-outline button:hover:enabled,.tm-contents[aria-expanded=true]{background:var(--toc-hover)}
+.tm-outline button:focus-visible,.tm-outline input:focus{outline:2px solid var(--toc-ink);outline-offset:-2px}
+.tm-outline>button{height:28px;justify-content:center;padding-inline:6px;color:var(--muted-foreground)}
+.tm-outline svg{width:15px;height:15px;flex:none}
+.tm-outline .tm-contents{flex:1;gap:7px}
+.tm-contents strong{font-size:12px;font-weight:600;flex:none;color:var(--foreground)}
+.tm-contents[aria-expanded=true] strong,.tm-contents[aria-expanded=true] svg{color:var(--toc-ink)}
+.tm-contents span,.tm-section span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.tm-contents span{padding-inline-start:10px;margin-inline-start:3px;border-inline-start:1px solid var(--toc-line)}
+.tm-contents small{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tm-chapters{
+ position:absolute;inset-inline-start:10px;top:calc(100% + 3px);z-index:45;
+ display:flex;flex-direction:column;width:min(372px,100% - 20px);max-height:min(55dvh,510px,var(--outline-height,510px));
+ padding:8px;border-radius:12px;border:1px solid var(--toc-line);
+ background:var(--popover,var(--background));color:var(--popover-foreground,var(--foreground));
+ box-shadow:0 6px 24px #0002,0 1px 4px #0001
+}
+.tm-chapters input{flex:none;min-width:0;border-radius:7px;background:var(--toc-hover);padding:7px 11px;margin-bottom:6px;font:inherit}
+.tm-sections{overflow:auto;overscroll-behavior:contain;min-height:0}
+.tm-section{width:100%;padding:7px 10px;line-height:1.5}
+.tm-section[aria-current],.tm-section[aria-current]:hover:enabled{color:var(--toc-ink);font-weight:600;background:color-mix(in srgb,var(--toc-ink) 10%,transparent);box-shadow:inset 3px 0 var(--toc-ink)}
+.tm-sections p{color:var(--muted-foreground);text-align:center;margin:16px 0}

@@ -1,11 +1,16 @@
 {
   "channel": "public",
   "upstream": "0.1.15",
-  "desktop": "0.1.3",
+  "desktop": "0.2.0-beta.9",
   "desktopTargets": [
     "linux",
     "windows"
   ],
   "protocol": 1,
-  "android": null
+  "android": null,
+  "androidSource": {
+    "version": "2.5.0-p10",
+    "build": 10,
+    "protocol": 1
+  }
 }

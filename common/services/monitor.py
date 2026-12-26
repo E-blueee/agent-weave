@@ -58,6 +58,57 @@ def match(j):
             if strong:matches=strong
             return next(iter(matches)) if len(matches)==1 else ''
     except Exception:return ''
+def merge_ranks(items,prev,streams,cursors):
+    # Keep one primary stream, never concatenate loss points across workers.
+    # A PID plus its start tick ties an observation to the previous sample.
+    previous={key:(tag,rank) for tag,j in prev.items() if j.get('live') is not False
+              for rank,key in j.get('rankKeys',{}).items() if key}
+    groups={}
+    for key,j in items.items():
+        if j.get('manual'):continue
+        if key in previous and not j.get('rankBase') and not j.get('log'):
+            tag,rank=previous[key]
+            j.update(rank=rank,rankBase=prev[tag]['rankBase'])
+        if j.get('rankBase'):
+            groups.setdefault((j['rankBase'],j['cwd'],j['name']),[]).append(j)
+    absorbed=set()
+    for group in groups.values():
+        by_rank={j['rank']:j for j in group}
+        if len(by_rank)!=len(group) or max(j['age'] for j in group)-min(j['age'] for j in group)>120:continue
+        tags={previous[j['key']][0] for j in group if j['key'] in previous}
+        if len(tags)>1:continue
+        prior=prev[next(iter(tags))] if tags else {}
+        expected=prior.get('rankKeys',{})
+        if not prior and '0' not in by_rank:continue
+        if any(expected.get(r) and expected[r]!=j['key'] for r,j in by_rank.items()):continue
+        workers=sorted(group,key=lambda j:int(j['rank']))
+        leader=workers[0]
+        if len(group)==1 and not prior and not leader.get('peerFailure'):continue
+        keys={**expected,**{r:j['key'] for r,j in by_rank.items()}}
+        if leader.get('peerFailure'):keys.setdefault('1',None)
+        tag=keys['0']
+        for j in workers:
+            items.pop(j['key'])
+            absorbed.add(j['key'])
+        # Preserve the card and last primary curve while a worker lingers.
+        if '0' not in by_rank:
+            leader['log']=prior['log']
+            if leader['log'] in cursors:streams.setdefault(leader['log'],cursors[leader['log']])
+        leader.update(rankKeys=keys,pids=[j['pid'] for j in workers],
+                      gpu=sorted({g for j in workers for g in j['gpu']}),
+                      age=max(j['age'] for j in workers),
+                      tid=next((j['tid'] for j in workers if j.get('tid')),prior.get('tid','')))
+        missing=sorted(set(keys)-set(by_rank),key=int)
+        issues=['rank '+r+' 未检测到进程' for r in missing]
+        if leader.get('peerFailure'):issues.append(leader['peerFailure'])
+        for r,j in by_rank.items():
+            if r!='0' and streams.get(j['log'],{}).get('alert'):issues.append('rank '+r+' 日志异常')
+        if issues:
+            leader['rankNotice']='DDP 异常 · '+' · '.join(issues)
+            if missing:leader['live']=None
+        items[tag]=leader
+    return absorbed
+
 def tick(old,regs,fetcher=fetch):
     cursors=old.get('streams',{})
     req={'pids':[r['pid'] for r in regs.values() if r['pid']],'logs':[r['log'] for r in regs.values() if r['log']],'cursor':{k:v['cursor'] for k,v in cursors.items() if 'cursor' in v and v.get('format')==3}}
@@ -93,7 +144,11 @@ def tick(old,regs,fetcher=fetch):
         retry=not last.get('tid') and now-last.get('checked',0)>90 and j.get('age',0)<3600
         j.update(live=True,tid=match(j) if retry else last.get('tid',''),checked=now if retry else last.get('checked',0))
         items[tag]=j
+    absorbed=merge_ranks(items,prev,x['streams'],cursors)
+    # An already visible worker joining its launcher is not an ended run.
+    absorbed.update(x.pop('collapsedKeys',[]))
     for tag,last in prev.items():
+        if tag in absorbed:continue
         if last.get('manual') or tag in items or any(it.get('key')==tag for it in items.values()):continue
         last.setdefault('ended',now)
         if last.get('log') and last['log'] in x['streams']:
@@ -110,6 +165,7 @@ def tick(old,regs,fetcher=fetch):
         j['marker']=marker
         stuck=j['live'] is True and any(v is not None for v in marker) and now-j['progress_at']>900
         notice=s.get('alert') or ('' if j['live'] is False else '日志暂不可读' if s.get('missing') else '日志 15 分钟未更新' if x.get('t',now)-s.get('modified',now)>900 else '进度 15 分钟未变化' if stuck else '')
+        if j.get('rankNotice'):notice=' · '.join(filter(None,[j['rankNotice'],notice]))
         j['notice']=notice
         if notice and prev.get(tag,{}).get('notice')!=notice and os.environ.get('T3_LIVE_ALERTS')=='yes':
             notify_experiment(notice)

@@ -32,8 +32,7 @@ def check(source, platform):
         run(sys.executable,'-B','test_parity.py',str(source))
     # smoke builds twice, rolls back, rejects damaged input, and checks platform isolation.
     hashes = smoke(source,platform)
-    if config['android'] is not None:
-        run(sys.executable,'-B','tests/preview.py')
+    run(sys.executable,'-B','tests/preview.py')
     return hashes
 
 

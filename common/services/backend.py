@@ -190,6 +190,9 @@ def handle(a):
     op=a['op']
     if op=='monitor':
         snapshot=display_snapshot(load('snapshot.json',{}),a.get('display')==3)
+        if 'archive' in a:
+            import curve_history
+            return curve_history.handle(D/'curves.sqlite',snapshot,a)
         if 'seriesId' in a:
             from curve_store import read_curve
             return read_curve(D/'curves.sqlite',snapshot,a['seriesId'],a.get('metric'))

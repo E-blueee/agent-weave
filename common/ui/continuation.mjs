@@ -18,15 +18,25 @@ async function localCtxModeFile(tid,write){
  return write
 }
 
+// This instruction contains no retrieved data and does not grant filesystem access.
+function localMemoryFilePolicy(q) {
+  if (!/记住|记一下|记下|记忆|记到|牢记|以后默认|帮我记录|\bremember\b|\bproject memory\b|(?:agents|memory)\.md/i.test(q)) return '';
+  return /[\u3400-\u9fff]/.test(q)
+    ? '【T3 记忆】记忆请求交由 T3 记忆管理按设置处理。除非用户明确要求写文件，不得为记忆新建或修改 AGENTS.md、MEMORY.md 等文件。继续遵守已有项目指令。不要直接写数据库或在未确认时声称已保存。'
+    : '[T3 memory] Leave memory requests to T3 Memory according to its settings. Unless the user explicitly requests a file edit, never create or update AGENTS.md, MEMORY.md or other files to store memory. Respect existing project instructions. Do not write directly to the database or claim an unconfirmed save.';
+}
+
 async function localProjectMemoryTurn(input) {
+  let policy='';
   try{
     const q=input.message.text;
     if (!q.trim() || q.trimStart().startsWith('/') || input.restartContinuationOfRunId) return '';
-    if(await localCtxModeFile(input.threadId)!=='team')return '';
+    policy=localMemoryFilePolicy(q);
+    if(await localCtxModeFile(input.threadId)!=='team')return policy;
     const result=await localProjectMemoryCall({op:'context',handoff:!!input.handoff,q:q.slice(0,1400),tid:input.threadId,run:input.runId,agent:input.modelSelection.instanceId||input.providerThread.providerInstanceId,native:input.providerThread.nativeThreadRef?.nativeId||'',fresh:input.nativeThreadHasTurns===false},900);
-    if(!result?.text || typeof result.text!=='string' || result.text.length>5000)return '';
-    return result.text.trimEnd();
-  }catch{return ''}
+    const notes=typeof result?.text==='string' && result.text.length<=5000 ? result.text.trimEnd() : '';
+    return [notes,policy].filter(Boolean).join('\n');
+  }catch{return policy}
 }
 
 function localMemoryEffect(input){return $f(()=>localProjectMemoryTurn(input))}
@@ -36,34 +46,7 @@ function localMemoryEffect(input){return $f(()=>localProjectMemoryTurn(input))}
  if(Number.isFinite(stamp?.epochMilliseconds))return stamp.epochMilliseconds;
  return typeof stamp==='string'?Date.parse(stamp):NaN;
 }
-// Same strict frame in the renderer and runtime. No evaluation of generated commands.
-function lgRoundOptions(){return [5,10,20,40]}
-function lgMaxRounds(){return lgRoundOptions().at(-1)}
-// T3GoalWorkFirstV1
-function lgFrame(objective,id,step,limit){
- return '【T3 持续目标 · '+step+'/'+limit+' · '+id+'】\n'+objective+
-  '\n\n【本轮要求】先核对已有成果，在原目标和已授权范围内继续。某一步受阻时，暂存该项，先做其他可独立完成的工作或验证可行替代方案。不得代替用户授权、改变验收标准或重复失败操作。用户要求暂停时立即停。'+
-  '回复末行只写一个标记。已核验达标写 [T3:DONE]。仍有具体可推进的工作，说明进展和下一步，写 [T3:NEXT]。只有剩余工作都依赖用户决定、授权或缺少必要条件时才写 [T3:BLOCKED]。有未决事项时，在标记上一行写「待确认：」和具体问题，即使其他工作还能继续。不要为凑轮次空转。';
-}
-function lgLegacyFrame(objective,id,step,limit){
- return '【T3 持续目标 · '+step+'/'+limit+' · '+id+'】\n'+objective+
-  '\n\n【本轮要求】在当前权限和用户要求内推进目标，先核对已有成果，不重复执行。回复末行单独写一个标记：已核验完成写 [T3:DONE]；需要用户决定、授权或遇到阻塞写 [T3:BLOCKED]；有明确进展且仍可自主推进写 [T3:NEXT]。禁止仅为延长工作而继续。';
-}
-function lgRead(msg){
- if(msg?.role!=='user'||msg.attachments?.length||!msg.text?.startsWith('【T3 持续目标 · ')||msg.text.length>8600)return;
- const match=/^【T3 持续目标 · ([1-9]\d?)\/([1-9]\d?) · ([0-9a-f]{16})】\n([\s\S]+)\n\n【本轮要求】/.exec(msg.text);
- if(!match)return;
- const [,a,b,id,objective]=match,step=Number(a),limit=Number(b);
- if(step>limit||!lgRoundOptions().includes(limit)||!objective.trim()||Array.from(objective).length>4000||(msg.text!==lgFrame(objective,id,step,limit)&&msg.text!==lgLegacyFrame(objective,id,step,limit)))return;
- if(step===1?(msg.createdBy!=='user'||!['web','mobile'].includes(msg.creationSource)):
-   (msg.createdBy!=='agent'||msg.creationSource!=='server'||msg.id!=='t3goal-'+id+'-'+step))return;
- return {objective,id,step,limit};
-}
-function lgResult(messages,runId){
- const last=messages.findLast(m=>m.runId===runId&&m.role==='assistant'&&m.text?.trim());
- if(!last||last.streaming)return '';
- return /^\[T3:(DONE|NEXT|BLOCKED)\]$/.exec(last.text.trim().split('\n').at(-1).trim())?.[1]||'';
-}
+/*TP_GOAL_FRAME*/
 // A run can continue once, only on an explicit final marker. Never sweep historical chats.
 function lgContinuation(snapshot,runId,frame){
  const {thread,runs,messages}=snapshot;
@@ -77,9 +60,11 @@ function lgContinuation(snapshot,runId,frame){
     runs.some(x=>x.ordinal>run.ordinal||['queued','preparing','starting','running'].includes(x.status))||
     snapshot.runtimeRequests?.some(x=>x.status==='pending')||
     snapshot.providerThreads?.some(x=>x.id===run.providerThreadId&&(x.driver==='codex'&&x.goal!=null||x.goal?.status==='active'||x.pendingBackgroundTasks?.length)))return;
- const original=messages.find(x=>x.id===run.userMessageId&&x.runId===runId),item=lgRead(original);
- if(!item||item.id!==frame.id||item.step!==frame.step||item.limit!==frame.limit||item.objective!==frame.objective||
-    item.step>=item.limit||messages.some(x=>x.runId===runId&&x.role==='user'&&x.id!==original.id)||
+ const root=lgRestartRoot(runs,run),chain=root?lgRestartChain(runs,messages,root):[];
+ if(chain.at(-1)?.id!==run.id)return;
+ const original=messages.find(x=>x.id===root.userMessageId&&x.runId===root.id),item=lgRead(original);
+ if(!item||frame&&(item.id!==frame.id||item.step!==frame.step||item.limit!==frame.limit||item.objective!==frame.objective)||
+    item.step>=item.limit||messages.some(x=>x.runId===root.id&&x.role==='user'&&x.id!==original.id)||
     lgResult(messages,runId)!=='NEXT')return;
  const next=item.step+1,key='t3goal-'+item.id+'-'+next;
  return {type:'message.dispatch',commandId:'command:'+key+':'+runId,messageId:key,threadId:thread.id,
@@ -97,11 +82,15 @@ function lgEvents(){
    }
    return;
   }
-  if(event.type!=='run.updated'||!pending.size)return;
-  const r=event.payload,watch=pending.get(r.id);
-  if(!watch||!['completed','failed','interrupted','rolled_back','cancelled','canceled'].includes(r.status))return;
+  if(event.type!=='run.updated')return;
+  const r=event.payload,watch=r&&pending.get(r.id);
+  if(r?.restartContinuationOfRunId&&r.status==='completed'){
+   if(watch)pending.delete(r.id);
+   return {frame:watch?.frame||null,threadId:event.threadId,runId:r.id,restart:true};
+  }
+  if(!pending.size||!watch||!['completed','failed','interrupted','rolled_back','cancelled','canceled'].includes(r.status))return;
   pending.delete(r.id);
-  if(r.status==='completed'&&watch.threadId===event.threadId)return watch.frame;
+  if(r.status==='completed'&&watch.threadId===event.threadId)return {frame:watch.frame,threadId:event.threadId,runId:r.id};
  };
 }
 function lgInstallWorker(store,manager){
@@ -109,10 +98,22 @@ function lgInstallWorker(store,manager){
  return Xi(Bp(store.streamDomainEvents,event=>{
   if(event.type!=='message.updated'&&event.type!=='run.updated')return K;
   return W(function*(){
-   const frame=onEvent(event);if(!frame)return;
-   const id=event.payload.id;
-   const snapshot=yield*store.getThreadRecords(event.threadId,['runs','messages','providerThreads','runtimeRequests'],{messageRunIds:[id]});
-   const command=lgContinuation(snapshot,id,frame);
+   const trigger=onEvent(event);if(!trigger)return;
+   const id=trigger.runId;
+   let snapshot=yield*store.getThreadRecords(event.threadId,['runs','messages','providerThreads','runtimeRequests'],{messageRunIds:[id]});
+   if(trigger.restart){
+    const runs=snapshot.runs||[],ids=[id],seen=new Set(ids),tail=runs.find(r=>r.id===id);
+    for(let current=tail;current?.restartContinuationOfRunId;){
+     const previous=runs.find(r=>r.id===current.restartContinuationOfRunId);
+     if(!previous||seen.has(previous.id))break;
+     seen.add(previous.id);ids.push(previous.id);current=previous;
+    }
+    if(ids.length>1){
+     const records=yield*store.getThreadRecords(event.threadId,['messages'],{messageRunIds:ids});
+     snapshot={...snapshot,messages:records.messages};
+    }
+   }
+   const command=lgContinuation(snapshot,id,trigger.frame);
    if(command)yield*manager.dispatch(command);
   }).pipe(vc(()=>iu('t3.goal.continuation.skipped',{runId:event.runId})));
  }));

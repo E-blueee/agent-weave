@@ -21,9 +21,36 @@
       ]
     ]
   },
+  "diffRendering-DymrpUg7.js": {
+    "sha256": "b045a4db19730a598db68d4bc225fc2b0b7b3db79ebe3e4ed05ce648c98f26d9",
+    "edits": [
+      [
+        858679,
+        858681,
+        "!0"
+      ],
+      [
+        2625750,
+        2625797,
+        "(()=>{let n={...ME,...t};if(t3MathDefaultAllowed()){if(t&&t.mathRenderingEnabled!==!0){n.mathRenderingEnabled=!0;Promise.resolve(gP().persistence.setClientSettings(n)).then(t3MathDefaultDone,()=>void 0)}else t3MathDefaultDone()}x$(n)})(),Bvn??=I0t(Kvn),Uvn(`ready`)"
+      ],
+      [
+        2719173,
+        2719173,
+        {
+          "src": "math-default.js"
+        }
+      ]
+    ]
+  },
   "FilePreviewPanel-xjqr0wvm.js": {
     "sha256": "f4761bcf804555fd1e5701d2b9685fb3774c5c1396c47dc922dc523fae0912a2",
     "edits": [
+      [
+        48446,
+        48447,
+        "X.createElement(X.Fragment,null,X.createElement(TmOutline,{key:u,root:s,list:c,chunks:n,line:e.tmLine,request:e.tmRequest,math:l,definitions:e.definitions,footnotes:e.footnotes}),M)"
+      ],
       [
         56799,
         56799,
@@ -39,17 +66,17 @@
       [
         80629,
         80630,
-        "X.createElement(TmReader,{source:a,chunks:h.chunks,target:d,readonly:c,children:g,key:JSON.stringify([n,r,i,o.threadId]),onChange:(next,before)=>{\n   if(c||!pCanWriteMd(n)||yn(n,r,i)||(bn(n,r,i)?.contents??a)!==before)throw Error('内容或权限有变化，未写入。');\n   dn(n,r,i,next);Zi(d,next);Yi.flushMarkdown(d)\n }})"
+        "X.createElement(TmReader,{source:a,chunks:h.chunks,target:d,readonly:c,children:X.cloneElement(g,{tmLine:e.tmLine,tmRequest:e.tmRequest}),key:JSON.stringify([n,r,i,o.threadId]),onChange:(next,before)=>{\n   if(c||!pCanWriteMd(n)||yn(n,r,i)||(bn(n,r,i)?.contents??a)!==before)throw Error('内容或权限有变化，未写入。');\n   dn(n,r,i,next);Zi(d,next);Yi.flushMarkdown(d)\n }})"
       ],
       [
         84400,
         84409,
-        "useTmReading(JSON.stringify([r,i,d.threadId,F])"
+        "useTmReading(JSON.stringify([r,i,d.threadId,F,x])"
       ],
       [
-        84897,
+        84895,
         84899,
-        "(bn||b===1)"
+        ""
       ],
       [
         90017,
@@ -62,9 +89,14 @@
         "En==='markdown'?X.createElement(TmSwitch,{reading:ar,readonly:W||!ot||G.data?.truncated||G.data?.readOnly,change:on=>{or(on);nn(on&&F!==null?{path:F,requestId:x}:null)}}):"
       ],
       [
+        97014,
+        97014,
+        "tmLine:b,tmRequest:x,"
+      ],
+      [
         98186,
         98329,
-        "=(0,$.jsxs)(`div`,{className:Mr+\" relative\",'data-rx-file':Z,'data-rx-thread':d?.threadId,ref:n=>{if(n)n.__rxSource=G.data?.contents},onKeyDownCapture:dn&&!Sn&&An?ev=>{if((ev.ctrlKey||ev.metaKey)&&!ev.altKey&&!ev.shiftKey&&ev.key.toLowerCase()==='s'){ev.preventDefault();ev.stopPropagation();Yi.flushMarkdown({environmentId:r,cwd:i,relativePath:F})}}:undefined,children:[Nr,Z&&!l&&d&&(/\\.(pptx|docx)$/i.test(Z)||(Sn&&/\\.(md|mdx|markdown|mdown|mkd)$/i.test(Z)))?X.createElement(T3DocBar,{key:JSON.stringify([d.environmentId,d.threadId,Z]),path:Z,thread:d,source:Sn?G.data?.contents:undefined,reload:()=>{Qe||Xe||Ge||G.refresh(),ct(Ka)}}):null,Pr]})"
+        "=(0,$.jsxs)(`div`,{className:Mr+\" relative\",'data-rx-file':Z,'data-rx-thread':d?.threadId,ref:n=>{if(n)n.__rxSource=G.data?.contents},onKeyDownCapture:dn&&!Sn&&An?ev=>{if((ev.ctrlKey||ev.metaKey)&&!ev.altKey&&!ev.shiftKey&&ev.key.toLowerCase()==='s'){ev.preventDefault();ev.stopPropagation();Yi.flushMarkdown({environmentId:r,cwd:i,relativePath:F})}}:undefined,children:[Nr,Z&&!l&&d&&(/\\.(pptx|docx|pdf)$/i.test(Z)||(Sn&&/\\.(md|mdx|markdown|mdown|mkd)$/i.test(Z)))?X.createElement(T3DocBar,{key:JSON.stringify([d.environmentId,d.threadId,Z]),path:Z,thread:d,source:Sn?G.data?.contents:undefined,reload:()=>{Qe||Xe||Ge||G.refresh(),ct(Ka)}}):null,Pr]})"
       ],
       [
         105598,
@@ -73,6 +105,18 @@
           "src": "FilePreviewPanel-8.js"
         }
       ]
+    ]
+  },
+  "PdfViewer-4XCvnpxc.js": {
+    "sha256": "95daa3780f634a669a453dc495c0b0e7a21d0173d016fb8eacaa62530d8f669b",
+    "edits": [
+      [572543, 572543, {"src": "pdf-review.js"}],
+      [572854, 572854, "if(s.current)delete s.current.tdrPdfVersion;"],
+      [574265, 574265, ";if(!e&&s.current)s.current.tdrPdfVersion=tdrPdfVersions.get(f)"],
+      [578499, 578500, ";const tdrPending=tdrPdfRevision(t);"],
+      [578660, 578660, "tdrPdfVersions.set(a,await tdrPending);"],
+      [586783, 586783, "'data-tdr-pdf':'',ref:el=>{if(el)el.tdrPdfVersion=tdrPdfVersions.get(j)},"],
+      [586961, 586961, "'data-t3-page':n+1,"]
     ]
   },
   "OpenXmlOfficeViewer-ai5rQFji.js": {
@@ -89,14 +133,19 @@
     "sha256": "a5bc594632d396c5b0968f7481353968654ed59d4e3e8fadd3f41afe1be4f32f",
     "edits": [
       [
-        79220,
-        79220,
-        "Z.Fragment,{children:[(0,Z.jsxs)(bn,{type:'button',size:'sm',variant:'ghost',disabled:g,title:'引用选文，在独立小窗里继续聊',onClick:()=>{if(g)return;a(s.citation,{floating:true,rect:s.placement.selection});window.getSelection()?.removeAllRanges();v()},children:[(0,Z.jsx)('svg',{width:15,height:15,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,'aria-hidden':true,children:(0,Z.jsx)('path',{d:'M4 4h16v16H4zM4 9h16M8 14h8m-8 3h5'})}),'小窗追问']}),(0,Z.jsxs)("
+        77841,
+        77916,
+        "x=event=>{\n if(g||!a)return;\n const sel=window.getSelection();\n const rect=sel?.rangeCount?sel.getRangeAt(0).getBoundingClientRect():undefined;\n if(a(s.citation,{floating:!event?.shiftKey,rect})===false)return;\n sel?.removeAllRanges();v()\n}"
       ],
       [
-        79391,
-        79391,
-        "]})"
+        79275,
+        79275,
+        "title:(window.awWorkspaceLanguage?.()??navigator.language).startsWith('zh')?'点击打开小窗，Shift + 点击在侧栏追问':'Open floating chat. Shift + click to ask in the sidebar.',"
+      ],
+      [
+        79332,
+        79388,
+        "(window.awWorkspaceLanguage?.()??navigator.language).startsWith('zh')?'追问':'Ask'"
       ],
       [
         238576,
@@ -151,24 +200,44 @@
         "||fe?.tdr"
       ],
       [
+        142277,
+        142277,
+        "let tdrTicket=null,tdrRestore=null;\nif(!fe&&!de){\n const tdrBefore=Dt.getState().getComposerDraft(A);\n const tdr=await tdrPrepareMerge(l,n,b,tt.current.length,k.current,Ue);\n if(tdr?.blocked)return;\n if(tdr){\n  if(Y0(tdrBefore,Dt.getState().getComposerDraft(A))||i.current!==r||tt.current.length){tdr.ticket.abort('草稿或对话已变化，请重新发送');return}\n  tdrRestore=Bm({prompt:At,images:Tt,files:mt,terminalContexts:ht,sendableTerminalContexts:Mt,previewAnnotations:Et,reviewComments:_t,threadContexts:vt,environmentContexts:yt,replyTo:kt});\n  if(tdr.payload.img){const image=DE({id:Zo(),file:tdr.payload.img});tdr.ticket.attach(image);Tt=[...Tt,image]}\n  At=Zx(tdr.merged,kt);\n  const tdrGh=gh({prompt:At,imageCount:Tt.length+mt.length,terminalContexts:ht,elementContextCount:Et.length+_t.length+vt.length+yt.length});\n  ({trimmedPrompt:jt,sendableTerminalContexts:Mt,expiredTerminalContextCount:Nt,hasSendableContent:Pt}=tdrGh);\n  tdrTicket=tdr.ticket;\n }\n}\n"
+      ],
+      [
         143483,
         143483,
-        "fe?.tdr&&(nn||Qt||lt!==null||!Ye())){fe.tdr.error=\"请等待当前任务结束并返回原对话\";return}if("
+        "fe?.tdr&&(nn||Qt||lt!==null||!Ye())){fe.tdr.error=\"请等待当前任务结束并返回原对话\";return}if(tdrTicket&&(nn||Qt||lt!==null||!Ye())){tdrTicket.abort(\"请等待当前任务结束并返回原对话\");return}if("
       ],
       [
         145321,
         145321,
-        "||fe?.tdr&&(!Ye()||tt.current.length||tdrOccupied(k.current?.getSendContext()))"
+        "||fe?.tdr&&(!Ye()||tt.current.length||tdrOccupied(k.current?.getSendContext()))||tdrTicket&&(!Ye()||tt.current.length)"
+      ],
+      [
+        145323,
+        145323,
+        "if(tdrTicket)tdrTicket.abort('草稿已变化，请核对后重新发送');"
       ],
       [
         150334,
         150334,
-        "fe?.tdr&&tdrAccepted(fe.tdr,on),"
+        "fe?.tdr&&tdrAccepted(fe.tdr,on),tdrTicket&&tdrAccepted(tdrTicket,on),"
+      ],
+      [
+        150854,
+        150854,
+        "if(tdrTicket)tdrTicket.fail();"
       ],
       [
         152267,
         152267,
-        " if(!fe?.tdr)"
+        " if(!fe?.tdr||tdrTicket)"
+      ],
+      [
+        152268,
+        152268,
+        "if(tdrTicket&&tdrRestore)Bt=tdrRestore;"
       ],
       [
         185367,
@@ -252,7 +321,7 @@
       [
         921065,
         921068,
-        "(e,quick)=>quick?.floating?quickControl.current?.show({text:e.text,messageId:e.messageId,rect:quick.rect}):"
+        "(e,quick)=>quick?.floating&&quickControl.current?quickControl.current.show({text:e.text,messageId:e.messageId,rect:quick.rect}):"
       ],
       [
         922833,
@@ -262,7 +331,7 @@
       [
         924965,
         924965,
-        "Z.useLayoutEffect(()=>{if(!_&&Zr?.id&&window.rxApp)return window.rxApp.bind({\n    tid:Zr.id,env:a,key:fu,ctx:xl,open:Bh,fork:y?S_:null,compact:X_,busy:sg||!y,compactable:!!mc?.slashCommands?.some(v=>v.name==='compact'),providers:sc,model:hc?.model||hc,selection:Zr.modelSelection\n   })});"
+        "Z.useLayoutEffect(()=>{if(!_&&Zr?.id&&window.rxApp)return window.rxApp.bind({\n    tid:Zr.id,env:a,key:fu,ctx:xl,open:Bh,fork:y?S_:null,compact:X_,busy:sg||!y,compactable:md,providers:sc,model:hc?.model||hc,selection:Zr.modelSelection\n   })});"
       ],
       [
         928667,

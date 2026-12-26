@@ -1,7 +1,8 @@
 .t3-machines,.t3-mtag{--mt-accent:light-dark(#087c69,#67d6b9);display:flex;align-items:center;min-width:0;-webkit-app-region:no-drag}
 .t3-machines{margin:1px 4px 4px;padding:2px;gap:2px;background:color-mix(in srgb,currentColor 5%,transparent);border-radius:9px;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-inline:contain}
 .t3-machines button,.t3-mtag{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:var(--sidebar-muted-foreground,currentColor);font:500 11px/1.45 system-ui,sans-serif}
-.t3-machines button{flex:1 0 auto;max-width:78%;min-width:38px;height:25px;padding:0 8px;border:0;border-radius:7px;cursor:pointer;justify-content:center;outline-offset:-2px;font-size:12px}
+.t3-machines button{flex:1 0 auto;max-width:78%;min-width:38px;height:25px;padding:0 6px;border:0;border-radius:7px;cursor:pointer;justify-content:center;outline-offset:-2px;font-size:12px}
+.t3-machines button:first-child{flex:0 0 auto}
 .t3-machines button:hover{background:color-mix(in srgb,currentColor 7%,transparent)}
 .t3-machines button[aria-pressed=true]{background:var(--background,Canvas);color:var(--sidebar-foreground,CanvasText);font-weight:600;box-shadow:0 1px 3px #0001}
 .t3-machines span,.t3-mtag span{overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -16,3 +17,17 @@
 @media(max-width:650px){.t3-mtag.mt-head{max-width:75px;font-size:10px;padding-inline:3px}}
 
 .t3-machines button:focus-visible{outline:2px solid var(--mt-accent)}
+dialog.t3-machine-edit{margin:auto;width:min(360px,92vw);padding:20px;color:var(--foreground,CanvasText);background:var(--background,Canvas);border:1px solid var(--border,#7774);border-radius:16px;box-shadow:0 14px 48px #0002;-webkit-app-region:no-drag}
+.t3-machine-edit::backdrop{background:#09091342}
+.t3-machine-edit form{display:grid;gap:9px;font-size:14px;overflow-wrap:anywhere}
+.t3-machine-edit small{color:var(--muted-foreground,GrayText)}
+.t3-machine-edit input{width:100%;min-width:0;padding:8px 10px;margin-top:5px;border:1px solid var(--border,#8886);border-radius:8px;background:transparent}
+.t3-machine-edit input:focus-visible{outline:2px solid #148676}
+.t3-machine-edit [role=alert]{color:light-dark(#be342b,#ffb2a5)}
+.t3-machine-edit [role=alert]:empty{display:none}
+.t3-machine-edit form>div{display:flex;gap:6px;margin-top:9px}
+.t3-machine-edit button{border-radius:8px;padding:6px 11px;cursor:pointer}
+.t3-machine-edit button:first-child{margin-right:auto;padding-inline:4px}
+.t3-machine-edit button:hover{background:color-mix(in srgb,currentColor 7%,transparent)}
+.t3-machine-edit button[type=submit]{background:#087c69;color:#fff}
+.t3-machine-edit button[type=submit]:hover{background:#096959}

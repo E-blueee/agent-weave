@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('install','launch','status','check','update','rollback')]
+    [ValidateSet('install','launch','status','check','update','rollback','sync-mobile')]
     [string]$Action='install',
     [string]$Artifact=''
 )

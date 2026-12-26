@@ -6,6 +6,7 @@ from .chat import attach_chat, desktop_chat
 from .shared.workspace import workspace, style, PREFIX
 from .targets import target
 from .branding import brand_archive
+from .protocol.mobile import quota_edits
 
 ROOT = Path(__file__).resolve().parent
 def sha(b):return hashlib.sha256(b).hexdigest()
@@ -59,42 +60,74 @@ class Archive:
 def desktop(a, system, desktop_prefix):
     prefix='apps/desktop/dist-electron/'
     changes = {prefix+file+'.cjs':a.read(prefix+file+'.cjs')+''.join(src(m) for m in mods).encode()
-            for file,mods in [('main',['ui/bridge.cjs','shared/ipc.js','ui/context.cjs','ui/research.cjs']),
+            for file,mods in [('main',['ui/bridge.cjs','shared/ipc.js','shared/update-ipc.cjs','ui/context.cjs','ui/research.cjs']),
                               ('preload',['shared/pre.js','ui/preload.cjs','shared/folders/preload.cjs','chat/pre.cjs'])]}
 
     key = prefix + 'main.cjs'
     picker = src('shared/folders/picker.cjs')
     require(picker.count('/*NATIVE_OPTIONS*/') == 1, 'Native folder picker hook')
     picker = picker.replace('/*NATIVE_OPTIONS*/', (system.DIR/'native.js').read_text(encoding='utf8'))
-    changes[key] = desktop_prefix + changes[key] + picker.encode() + desktop_chat(system).encode()
+    changes[key] = (desktop_prefix + changes[key] + picker.encode() + desktop_chat(system).encode()
+                    + src('protocol/mobile/snapshot.cjs').encode() + src('protocol/mobile/desktop.cjs').encode())
     return changes
+
+
+def merge_edits(dest, additions):
+    overlap = dest.keys() & additions.keys()
+    require(not overlap, 'Overlapping T3 patches: ' + ', '.join(sorted(overlap)))
+    dest.update(additions)
+
+
+def research_ui():
+    # The standalone monitor uses the same code and stylesheet directly.
+    base = src('services/monitor-v6-c81bee4b.js')
+    slot = '/*TP_DESKTOP_TOOLS*/'
+    require(base.count(slot) == 1, 'Monitor integration point changed')
+    css = json.dumps(src('services/monitor-v6-1a61a48d.css'), ensure_ascii=False)
+    theme = ";if(window.t3Research){const style=document.createElement('style');style.textContent=" + css + ";document.head.append(style)}"
+    return theme + base.replace(slot, src('ui/research.js'))
+
+
+def ui_module(name):
+    code = src('ui/' + name)
+    if name in ('ThreadRouteView-30.js', 'continuation.mjs'):
+        slot = '/*TP_GOAL_FRAME*/\n'
+        require(code.count(slot) == 1, 'Goal integration point changed: '+name)
+        code = code.replace(slot, (ROOT/'ui/goal-frame.js').read_text(encoding='utf8'))
+    return code
 
 
 def renderer(a, system):
     key=PREFIX+'main-BhaM5q58.js'
-    main=workspace(a.read)[key].decode()
+    hooks=workspace(a.read)
+    main=hooks[key].decode()
     row='"data-sidebar-row":c,"aria-expanded":h,onClick:g,onContextMenu:_'
     require(main.count(row)==1,'Sidebar hook')
     main=main.replace(row,row+',"data-project-keys":JSON.stringify(i.memberProjects.map(c1)),"data-memory-projects":JSON.stringify(i.memberProjects.map(m=>m.id)),onPointerDown:awStartProjectDrag')
     main+=src('shared/project-drag.js')+src('i18n/locale.js')+'\nwindow.awWorkspaceLanguage=awLanguage.locale;'
     main+=src('shared/picker.js')+src('shared/ui.js').replace('/*MEMORY_THEME*/',src('shared/memory.css'))
-    main+=src('shared/quota.js').replace('/*QUOTA_THEME*/',src('shared/quota.css'))+src('ui/research.js')
-    out={key:attach_chat(project_palette(main, system)).encode()}
+    main+=src('shared/quota.js').replace('/*QUOTA_THEME*/',src('shared/quota.css'))+research_ui()
+    out=hooks
+    out[key]=attach_chat(project_palette(main, system)).encode()
     for name,spec in json.loads(src('ui/hooks.json')).items():
         key=('apps/server/dist/' if name.endswith('.mjs') else PREFIX)+name
         require(key not in out,'Duplicate renderer hook '+key)
         code=a.read(key)
         require(sha(code)==spec['sha256'],'Changed input '+name)
         text=code.decode()
+        limit=len(text)
         for left,right,value in reversed(spec['edits']):
+            require(0 <= left <= right <= limit, 'Overlapping or invalid edit in '+name)
+            limit=left
             if isinstance(value,dict):
-                if 'reader' in value:value='pCanWriteMd(id){return p(id,he)}\n'+src('shared/reader.js')+style('reader.css')+'function '
+                if 'reader' in value:value='pCanWriteMd(id){return p(id,he)}\n'+src('shared/reader.js')+src('shared/outline.js')+style('reader.css')+style('outline.css')+'function '
                 elif 'runtime' in value:
-                    value=src('ui/bridge.mjs')+src('ui/continuation.mjs')
-                else:value=src('ui/'+value['src'])
+                    value=src('ui/bridge.mjs')+ui_module('continuation.mjs')
+                else:value=ui_module(value['src'])
             text=text[:left]+value+text[right:]
         if name.endswith('.mjs'):require('let l=[a.context,s,nt,portableHint].filter' in text,'Context mismatch')
         out[key]=text.encode()
+    merge_edits(out,quota_edits(a))
     return out
 
 def build(resources, out, system, *, desktop_prefix=b''):
@@ -107,7 +140,7 @@ def build(resources, out, system, *, desktop_prefix=b''):
         a=Archive(original)
         changes=desktop(a, system, desktop_prefix) if file=='app.asar' else {}
         if file == system.RENDERER:
-            changes.update(renderer(a, system))
+            merge_edits(changes,renderer(a, system))
         brand_archive(a, changes, desktop=file == 'app.asar', renderer=file == system.RENDERER)
         for name,b in changes.items():
             if not name.endswith(('.js', '.cjs', '.mjs')):continue
@@ -115,6 +148,7 @@ def build(resources, out, system, *, desktop_prefix=b''):
             proc=subprocess.run(['node','--input-type='+mode,'--check'],input=b,capture_output=True)
             require(proc.returncode==0,name+' '+proc.stderr[-550:].decode(errors='replace'))
         if system.NAME == 'linux' and file == 'app.asar':
+            # Electron reads this PNG for both new windows and the Linux URL handler.
             changes['apps/desktop/prod-resources/icon.png'] = (system.DIR / 'agent-weave.png').read_bytes()
         a.write(out/file,changes)
         print(system.NAME,file,len(changes),'verified')
@@ -126,6 +160,8 @@ def copy_services(dest, system):
     dest.mkdir(parents=True)
     common_files = json.loads(src("services.json"))
     adapters = ["host_runtime.py", "locking.py", "qoder_cli.py"]
+    if system.NAME == "linux":
+        adapters.append("dock.py")
     for folder, files in [(ROOT / "services", common_files), (system.DIR, adapters)]:
         for name in files:
             p = folder / name

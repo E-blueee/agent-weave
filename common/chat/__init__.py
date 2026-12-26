@@ -11,7 +11,8 @@ def source(name):
 
 def desktop_chat(system):
     web = source('view.cjs').replace('/*EXTRACT*/', dumps(source('extract.js')))
-    return source('main.cjs').replace('/*WEB_CHAT*/', web)
+    adapter = (system.DIR / 'chat.cjs').read_text(encoding='utf8')
+    return source('main.cjs').replace('/*WEB_CHAT*/', web).replace('/*PLATFORM_CHAT*/', adapter)
 
 
 def attach_chat(text):

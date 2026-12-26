@@ -17,7 +17,6 @@ from .branding import brand_linux_entry
 
 REPO = "https://github.com/E-blueee/agent-weave.git"
 
-
 def git(*args):
     return subprocess.check_output(
         ["git", "-C", str(ROOT), *args], text=True, timeout=40,
@@ -127,11 +126,12 @@ class Installation:
         self.store({"current": ver, "previous": self.state().get("current")})
         print("Ready for the next launch:", ver)
 
-    def rollback(self):
+    def rollback(self, *, quiet=False):
         info = self.state()
         self.release(info.get("previous"))
         self.store({"current": info["previous"], "previous": info["current"]})
-        print("Selected previous build for next launch")
+        if not quiet:
+            print("Selected previous build for next launch")
 
     def command(self, action):
         return [sys.executable, "-B", "-X", "utf8", str(self.entry), action]
@@ -140,7 +140,7 @@ class Installation:
         require(git("remote", "get-url", "origin") == REPO, "Unexpected repository URL")
         require(not git("status", "--porcelain"), "Save local edits before updating")
         require(git("branch", "--show-current") == "main", "Expected main")
-        git("fetch", "--no-tags", "origin", "refs/heads/main")
+        git("fetch", "--no-tags", REPO, "refs/heads/main")
         tip = git("rev-parse", "FETCH_HEAD")
         if tip == git("rev-parse", "HEAD"):
             print("Source up to date. Run install to rebuild.")
@@ -168,6 +168,11 @@ class Installation:
         env = dict(os.environ, T3CODE_HOME=str(self.base / "t3"), T3CODE_DISABLE_AUTO_UPDATE="true",
                    TP_PYTHON=self.system.python_exe(), TP_SERVICE_DIR=str(app / "resources/weave/services"))
         env.pop("AW_DB", None)
+        # A different transient, private cache per local Electron/server pair.
+        env["TP_UPDATE_ENTRY"] = str(self.entry.resolve())
+        env["TP_RUNNING_BUILD"] = app.name
+        env["TP_MOBILE_RELEASE"] = str(self.base / "mobile-update")
+        env["TP_AGENT_QUOTA_DIR"] = tempfile.mkdtemp(prefix=".agent-quotas-", dir=self.base)
         subprocess.Popen([str(app / self.system.EXE), *extra], cwd=app, env=env)
         if not (self.base / "check-updates").is_file():
             return
@@ -178,8 +183,10 @@ class Installation:
 def main(installation=None):
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["notify", "install", "launch", "rollback", "status", "update", "check"])
-    parser.add_argument("--artifact", type=Path, help="Local official x64 installer or AppImage")
+    parser.add_argument("action", choices=["notify", "install", "launch", "rollback", "status", "update", "check", "sync-mobile",
+                                       "panel-status", "panel-check", "panel-install", "panel-rollback"])
+    parser.add_argument("--expected")
+    parser.add_argument("--artifact", type=Path, help="Local official installer, or pinned APK for sync-mobile")
     parser.add_argument("--target", choices=["linux", "windows"])
     argv = sys.argv[1:]
     split = argv.index("--") if "--" in argv else len(argv)
@@ -191,8 +198,14 @@ def main(installation=None):
     if args.target and args.target != app.system.NAME:
         parser.error("Installer does not match the host operating system")
     app.check_host()
-    if args.action == "install":
+    if args.action.startswith("panel-"):
+        from .updates import respond
+        respond(app, args.action, args.expected)
+    elif args.action == "install":
         app.stage(app.original(args.artifact))
+    elif args.action == "sync-mobile":
+        from .protocol.distribute import sync
+        sync(app.base, json.loads((ROOT/"versions.json").read_text(encoding="utf8")), args.artifact)
     elif args.action == "status":
         print(json.dumps(app.status(), indent=2))
     elif args.action in ("check", "update"):

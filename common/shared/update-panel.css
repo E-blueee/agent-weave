@@ -1,0 +1,22 @@
+.awu{--awu-border:color-mix(in srgb,currentColor 13%,transparent);--awu-accent:light-dark(#096450,#87dbc4);min-width:0;font-size:13px;color:var(--foreground)}
+.awu h2{font-size:14px;font-weight:600;margin-bottom:10px}
+.awu-body{border:1px solid var(--awu-border);border-radius:14px;background:color-mix(in srgb,var(--background) 96%,currentColor);padding:16px}
+.awu-line,.awu-version,.awu-buttons{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.awu-line{justify-content:space-between;margin-bottom:10px}
+.awu-line span{color:var(--awu-accent);border-radius:12px;padding:3px 9px;background:color-mix(in srgb,var(--awu-accent) 10%,transparent);font-size:12px}
+.awu-version{padding:3px 0}
+.awu-version span{min-width:7em;color:var(--muted-foreground)}
+.awu-version b{font-weight:550;font-variant-numeric:tabular-nums}
+.awu-version code{font-size:11px;color:var(--muted-foreground)}
+.awu-message,.awu-error{font-size:12px;line-height:1.65;margin:10px 0;color:var(--muted-foreground)}
+.awu-error{color:var(--destructive,#bd4037)}
+.awu details{border-top:1px solid var(--awu-border);padding-top:10px}
+.awu summary{cursor:pointer;font-weight:500}
+.awu details div{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted-foreground);line-height:1.65}
+.awu-buttons{margin-top:14px}
+.awu-buttons button{font-weight:500;border-radius:8px;border:1px solid var(--awu-border);padding:6px 12px;cursor:pointer}
+.awu-buttons button:last-child:not(:first-child):not(.awu-primary){margin-left:auto}
+.awu-buttons .awu-primary{background:var(--awu-accent);color:var(--background)}
+.awu-buttons button:hover:enabled{filter:brightness(.9);box-shadow:0 1px 4px #0001}
+.awu-buttons button:disabled{cursor:wait;opacity:.55}
+.awu-buttons button:focus-visible{outline:2px solid var(--awu-accent);outline-offset:2px}

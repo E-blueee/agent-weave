@@ -1,0 +1,309 @@
+// Exercise the actual React components and pointer listeners on a virtualized fixture.
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const src=name=>readFileSync('common/'+name,'utf8');
+const tick=()=>new Promise(requestAnimationFrame);
+const until=async test=>{
+ for(let i=0;i<80;i++){if(test())return;await tick()}
+ throw Error('timeout '+test)
+};
+module.exports=async function(w,X,app){
+ const d=w.document,q=s=>d.querySelector(s),h=X.createElement,Rn=X;
+ if(!w.PointerEvent){
+  class PointerEvent extends w.MouseEvent{
+   constructor(type,init={}){
+    super(type,init);
+    Object.defineProperties(this,{pointerId:{value:init.pointerId??1},isPrimary:{value:init.isPrimary??true}})
+   }
+  }
+  w.PointerEvent=PointerEvent
+ }
+ const AW_PERSONAL_LOG='Test';
+ const panel=eval(src('shared/update-panel.js')+'\nAwPersonalUpdates');
+ const version='1.2.3-0123456789',next='1.3.0-1234567890',calls=[];
+ w.awWorkspaceLanguage=()=> 'zh';
+ w.awPersonalUpdate=async op=>{
+  calls.push(op);
+  return {running:version,previous:'1.2.2-aaaaaaaaaa',git:true,platform:'windows',
+    current:op==='install'?next:version,...(op==='check'?{available:true,version:'1.3.0',changes:'Example <style>'}:{})}
+ };
+ app.render(h(panel));
+ await until(()=>q('.awu-buttons button')&&!q('.awu-buttons button').disabled);
+ assert(q('.awu').textContent.includes('当前运行'));
+ q('.awu-buttons button').click();
+ await until(()=>q('.awu-buttons')?.children.length===3);
+ assert(!q('.awu style'));
+ q('.awu-primary').click();
+ await until(()=>q('.awu').textContent.includes('下次启动'));
+ assert.deepEqual(calls,['status','check','install']);
+ q('.awu-buttons button:last-child').click();
+ await until(()=>calls.at(-1)==='rollback'&&!q('.awu-buttons button').disabled);
+ const readingHook=eval(src('shared/reader.js')+'\nuseTmReading');
+ function Mode({request}){
+  const [read,change]=readingHook(JSON.stringify(['file.md',request]));
+  return h('button',{onClick:()=>change(!read)},read?'read':'edit')
+ }
+ app.render(h(Mode,{request:7}));
+ await until(()=>q('main').textContent==='read');
+ q('main button').click();
+ await until(()=>q('main').textContent==='edit');
+ app.render(h(Mode,{request:8}));
+ await until(()=>q('main').textContent==='read');
+ const composer={current:null},tt=()=>composer;
+ const chunks=[{text:'Opening'},{text:'Middle'},{text:'Closing'}];
+ const tmPreviewSource=()=>chunks;
+ const DocBar=eval(src('ui/FilePreviewPanel-8.js')+'\nT3DocBar');
+ const ctrl=new Map();
+ Object.assign(w.HTMLElement.prototype,{
+  setPointerCapture(id){ctrl.set(id,this)},hasPointerCapture(id){return ctrl.get(id)===this},
+  releasePointerCapture(id){ctrl.delete(id)}
+ });
+ const box=(top,height)=>({left:0,top,right:500,bottom:top+height,width:500,height});
+ w.Range.prototype.getBoundingClientRect=()=>box(70,20);
+ w.Range.prototype.getClientRects=()=>[box(70,20)];
+ const thread={threadId:'sample',environmentId:'here'};
+ app.render(h('div',{id:'review'},h(DocBar,{path:'doc.md',source:'Opening\nMiddle\nClosing',thread}),
+     h('div',{id:'scroll',style:{overflowY:'auto'}})));
+ await until(()=>q('.tdr-mode'));
+ const root=q('#review'),scroll=q('#scroll');
+ Object.defineProperties(scroll,{scrollHeight:{value:900},clientHeight:{value:300}});
+ root.getClientRects=()=>[box(0,340)];
+ root.getBoundingClientRect=()=>box(0,340);
+ q('.tdr-bar').getBoundingClientRect=()=>box(0,40);
+ scroll.getBoundingClientRect=()=>box(40,300);
+ const page=i=>{
+  const row=d.createElement('div');row.setAttribute('data-markdown-find-row',String(i));
+  row.textContent=chunks[i].text;row.getBoundingClientRect=()=>box(40,300);
+  scroll.replaceChildren(row);return row
+ };
+ const pointer=(el,type,x,y)=>el.dispatchEvent(new w.PointerEvent('pointer'+type,{
+  isPrimary:true,button:0,pointerId:9,bubbles:true,cancelable:true,clientX:x,clientY:y}));
+ const click=(el,x,y)=>{pointer(el,'down',x,y);pointer(el,'up',x,y)};
+ q('.tdr-mode').click();
+ const start=page(0);
+ click(start,22,65);
+ assert.equal(ctrl.size,0);
+ scroll.scrollTop=600;scroll.dispatchEvent(new w.Event('scroll'));
+ const end=page(2);
+ click(end,390,220);
+ assert.equal(q('.tdr-editor').hidden,false);
+ assert.match(q('.tdr-info').textContent,/1–3/);
+ const input=q('.tdr-input');input.value='test';input.dispatchEvent(new w.Event('input'));
+ q('.tdr-save').click();
+ page(1);await until(()=>q('.tdr-box'));
+ const last=page(2);scroll.scrollTop=400;
+ pointer(last,'down',390,290);pointer(root,'move',20,42);
+ await tick();await tick();
+ assert(scroll.scrollTop<400);
+ root.dispatchEvent(new w.WheelEvent('wheel',{deltaY:-300,bubbles:true,cancelable:true}));
+ assert(scroll.scrollTop<100);
+ page(0);pointer(root,'up',20,65);
+ assert.match(q('.tdr-info').textContent,/1–3/);
+ assert.equal(ctrl.size,0);
+ q('.tdr-x').click();
+ click(page(0),12,70);
+ root.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+ assert(!q('.tdr-stage').disabled);
+ assert.equal(q('.tdr-mode').getAttribute('aria-pressed'),'false');
+ assert(!root.classList.contains('tdr-active'));
+ assert(q('.tdr-mode').textContent.includes('提出修改要求'));
+ assert.match(q('.tdr-count').textContent,/批注 1/);
+ assert.equal(q('.tdr-editor').hidden,true);
+ assert.equal(q('.tdr-layer').children.length,0);
+ console.log('PASS update controls, Markdown reopen, virtual scrollbar, wheel, edge scroll, reverse spans, cancel, single-Escape exit');
+
+ const revision=eval(src('ui/pdf-review.js')+'\ntdrPdfRevision');
+ const bytes=Uint8Array.of(37,80,68,70).buffer;
+ const pending=revision(bytes);
+ structuredClone(bytes,{transfer:[bytes]});
+ const pdfVersion=await pending;
+ assert.equal(pdfVersion,await revision(Uint8Array.of(37,80,68,70).buffer));
+ const nextVersion=await revision(Uint8Array.of(37,80,68,70,45).buffer);
+ assert.notEqual(pdfVersion,nextVersion);
+ const sent=[];
+ composer.current={attachmentLimitFor:()=>({maxBytes:100000}),getAttachmentTargetKey:()=>1,
+   submitDocReview:async (...args)=>sent.push(args)};
+ const file='D:/示例/稿件.PDF';
+ app.render(h('div',{id:'review'},h(DocBar,{path:file,thread,key:'pdf'}),
+     h('div',{id:'scroll',style:{overflowY:'auto'},'data-tdr-pdf':''})));
+ await until(()=>q('[data-tdr-pdf]')&&q('.tdr-mode'));
+ q('.tdr-bar').getBoundingClientRect=()=>box(0,40);
+ scroll.tdrPdfVersion=pdfVersion;
+ const canvas=d.createElement('canvas'),pdfPage=d.createElement('div');
+ const originalContext=w.HTMLCanvasElement.prototype.getContext;
+ let crop;
+ w.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},drawImage(...args){crop=args}});
+ pdfPage.dataset.t3Page='2';pdfPage.getBoundingClientRect=()=>box(40,300);
+ const layer=d.createElement('div');
+ layer.textContent='Example';layer.getBoundingClientRect=()=>box(70,20);
+ pdfPage.append(canvas,layer);scroll.replaceChildren(pdfPage);
+ const dragPdf=()=>{pointer(layer,'down',450,190);pointer(root,'up',0,55)};
+ q('.tdr-mode').click();
+ dragPdf();assert(q('.tdr-editor').hidden);
+ canvas.tdrPdfVersion=pdfVersion;
+ dragPdf();assert.match(q('.tdr-info').textContent,/第 2 页/);
+ w.HTMLCanvasElement.prototype.getContext=originalContext;
+ assert.equal(crop[0],canvas);
+ assert.deepEqual(crop.slice(1,5),[0,7.5,270,67.5]);
+ const field=q('.tdr-input');
+ field.value='revise';field.dispatchEvent(new w.Event('input'));q('.tdr-save').click();
+ scroll.replaceChildren();await until(()=>!q('.tdr-box'));
+ scroll.append(pdfPage);await until(()=>q('.tdr-box'));
+ q('.tdr-count').click();
+ q('.tdr-check input').click();
+ q('.tdr-count').click();
+ scroll.tdrPdfVersion=nextVersion;
+ q('.tdr-stage').click();
+ await until(()=>q('.tdr-tip').textContent.includes('文档已刷新'));
+ assert.equal(sent.length,0);
+ scroll.tdrPdfVersion=pdfVersion;
+ q('.tdr-stage').click();
+ await until(()=>sent.length===1);
+ const [owner,submitted,prompt]=sent[0];
+ assert.equal(sent[0][3],null);
+ assert.equal(owner,thread);assert.equal(submitted,file);
+ assert.match(prompt,/\.tex/);
+ const note=JSON.parse(prompt.split('\n')[3]);
+ assert.equal(note.位置,'第 2 页');assert.equal(note.意见,'revise');
+ assert.equal(note.选区摘录,'Example');
+ assert.deepEqual(note.左上至右下,['0%','5%','90%','50%']);
+ console.log('PASS PDF readiness, virtual pages, reverse selection, revision guard and review dispatch');
+
+ app.render(h('div',{id:'review'},h(DocBar,{path:'D:/示例/稿件.DOCX',thread,key:'docx'}),
+     h('div',{id:'office',style:{overflowY:'auto'},'data-tdr-office':''})));
+ await until(()=>q('[data-tdr-office]')&&q('.tdr-mode'));
+ const docxRoot=q('#review'),office=q('#office');
+ Object.defineProperties(office,{scrollHeight:{value:900},clientHeight:{value:300}});
+ office.getBoundingClientRect=()=>box(40,300);
+ docxRoot.getClientRects=()=>[box(0,340)];
+ docxRoot.getBoundingClientRect=()=>box(0,340);
+ q('.tdr-bar').getBoundingClientRect=()=>box(0,40);
+ const docCanvas=d.createElement('canvas');docCanvas.width=600;docCanvas.height=1200;
+ let docCrop;
+ w.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},drawImage(...args){docCrop=args}});
+ const docPage=d.createElement('div');docPage.dataset.t3Page='1';
+ docPage.getBoundingClientRect=()=>({left:60,top:40-office.scrollTop,right:360,bottom:640-office.scrollTop,width:300,height:600});
+ const docText=d.createElement('span');docText.textContent='Docx paragraph';
+ docText.getBoundingClientRect=()=>({left:80,top:80-office.scrollTop,right:300,bottom:100-office.scrollTop,width:220,height:20});
+ docPage.append(docCanvas,docText);office.replaceChildren(docPage);
+ office.tdrReviewBytes=bytes;
+ office.scrollTop=0;office.dispatchEvent(new w.Event('scroll'));
+ q('.tdr-mode').click();
+ pointer(docText,'down',100,70);pointer(docxRoot,'up',100,70);
+ assert.equal(q('.tdr-editor').hidden,true);
+ assert.match(q('.tdr-hint').textContent,/起点已固定/);
+ assert.equal(ctrl.size,0);
+ office.scrollTop=200;office.dispatchEvent(new w.Event('scroll'));
+ pointer(docPage,'down',300,300);pointer(docxRoot,'up',300,300);
+ assert.equal(q('.tdr-editor').hidden,false);
+ assert.match(q('.tdr-info').textContent,/第 1 页/);
+ assert.equal(docCrop[0],docCanvas);
+ assert.ok(Math.abs(docCrop[1]-80)<1&&Math.abs(docCrop[2]-60)<1&&Math.abs(docCrop[3]-400)<1&&Math.abs(docCrop[4]-860)<1,docCrop);
+ q('.tdr-input').value='改这段';q('.tdr-input').dispatchEvent(new w.Event('input'));q('.tdr-save').click();
+ await until(()=>q('.tdr-count').textContent.includes('批注 1'));
+ office.scrollTop=0;office.dispatchEvent(new w.Event('scroll'));
+ pointer(docPage,'down',100,80);pointer(docxRoot,'move',280,200);
+ const wheel=new w.WheelEvent('wheel',{deltaY:120,clientX:280,clientY:200,bubbles:true,cancelable:true});
+ docxRoot.dispatchEvent(wheel);
+ assert.equal(wheel.defaultPrevented,true);
+ assert.equal(office.scrollTop,120);
+ office.dispatchEvent(new w.Event('scroll'));
+ await tick();
+ pointer(docxRoot,'up',280,200);
+ assert.equal(q('.tdr-editor').hidden,false);
+ assert.match(q('.tdr-info').textContent,/第 1 页/);
+ q('.tdr-x').click();
+ office.scrollTop=0;office.dispatchEvent(new w.Event('scroll'));
+ pointer(docPage,'down',120,90);pointer(docxRoot,'move',200,330);
+ await tick();await tick();await tick();
+ assert(office.scrollTop>0);
+ pointer(docxRoot,'up',200,330);
+ assert.equal(q('.tdr-editor').hidden,false);
+ assert.match(q('.tdr-info').textContent,/第 1 页/);
+ q('.tdr-x').click();
+ q('.tdr-mode').click();
+ w.HTMLCanvasElement.prototype.getContext=originalContext;
+ console.log('PASS DOCX pinned start, scrollbar scroll, wheel drag, edge auto-scroll and cropped region');
+
+ const threadSource=src('ui/ThreadRouteView-30.js');
+ const tdrHelpers=eval('(function(){'+threadSource.slice(
+   threadSource.indexOf('// Exposed by the real thread composer.'),
+   threadSource.indexOf('function RxTools('))+ '\nreturn {tdrPrepareMerge,tdrAccepted}})()');
+ const {tdrPrepareMerge,tdrAccepted}=tdrHelpers;
+ app.render(h('div',{id:'review'},h(DocBar,{path:'merge.md',source:'Opening\nTarget\nClosing',thread}),
+     h('div',{id:'scroll',style:{overflowY:'auto'}})));
+ await until(()=>{
+  const sessions=w.t3DocReview.sessions.get(JSON.stringify(['here','sample']));
+  return sessions?.size===1&&[...sessions.values()][0].path==='merge.md'
+ });
+ const mergeRoot=q('#review'),mergeScroll=q('#scroll');
+ mergeRoot.getClientRects=()=>[box(0,340)];
+ mergeRoot.getBoundingClientRect=()=>box(0,340);
+ q('.tdr-bar').getBoundingClientRect=()=>box(0,40);
+ mergeScroll.getBoundingClientRect=()=>box(40,300);
+ const mergePage=()=>{
+  const row=d.createElement('div');row.setAttribute('data-markdown-find-row','0');
+  row.textContent='Opening\nTarget\nClosing';row.getBoundingClientRect=()=>box(40,300);
+  mergeScroll.replaceChildren(row);return row
+ };
+ q('.tdr-mode').click();
+ const mergeRow=mergePage();
+ pointer(mergeRow,'down',30,70);pointer(mergeRoot,'move',180,120);pointer(mergeRoot,'up',180,120);
+ await until(()=>!q('.tdr-editor').hidden);
+ q('.tdr-input').value='改一下标题';q('.tdr-input').dispatchEvent(new w.Event('input'));
+ q('.tdr-save').click();
+ await until(()=>q('.tdr-count').textContent.includes('批注 1'));
+ const group=w.t3DocReview.sessions.get(JSON.stringify(['here','sample']));
+ assert(group&&group.size===1);
+ const controller=[...group.values()][0];
+ assert.equal(controller.path,'merge.md');
+ assert.equal(controller.status().notes,1);
+ const sendContext={selectedModelSelection:{instanceId:'pi',model:'gm'},providerAvailable:true,
+   multipleModelSelections:null,answeringPendingUserInput:false,shownPendingApprovalIds:[]};
+ composer.current={...composer.current,getSendContext:()=>sendContext,validateProviderInput:()=>true};
+ const centralThread={id:'sample',environmentId:'here'};
+ pointer(mergePage(),'down',30,70);pointer(mergeRoot,'move',140,100);pointer(mergeRoot,'up',140,100);
+ await until(()=>!q('.tdr-editor').hidden);
+ const draftBlocked=await tdrPrepareMerge(centralThread,'here','idle',0,composer.current,'请润色');
+ assert.equal(draftBlocked.blocked,true);
+ assert.match(q('.tdr-tip').textContent,/保存或取消当前批注/);
+ q('.tdr-input').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+ assert.equal(q('.tdr-editor').hidden,true);
+ assert.equal(controller.status().notes,1);
+ assert.equal(controller.status().draft,false);
+ assert.equal(q('.tdr-mode').getAttribute('aria-pressed'),'false');
+ assert(!mergeRoot.classList.contains('tdr-active'));
+ assert.match(q('.tdr-count').textContent,/批注 1/);
+ assert.equal(q('.tdr-stage').hidden,false);
+ assert.equal(q('.tdr-stage').disabled,false);
+ const runningBlocked=await tdrPrepareMerge(centralThread,'here','running',0,composer.current,'请润色');
+ assert.equal(runningBlocked.blocked,true);
+ assert.match(q('.tdr-tip').textContent,/请等当前任务/);
+ assert.equal(controller.claim(),true);
+ const busyBlocked=await tdrPrepareMerge(centralThread,'here','idle',0,composer.current,'请润色');
+ assert.equal(busyBlocked.blocked,true);
+ assert.match(q('.tdr-tip').textContent,/批注正在提交/);
+ controller.release();
+ const trimmed=await tdrPrepareMerge(centralThread,'here','idle',0,composer.current,'  请润色这段  ');
+ assert(!trimmed.blocked);
+ assert.equal(trimmed.merged,'请润色这段\n\n'+trimmed.payload.summary);
+ assert(trimmed.payload.summary.startsWith('【T3 文档批注】\n"merge.md"\n'));
+ assert(trimmed.payload.summary.includes('"意见":"改一下标题"'));
+ assert.equal(trimmed.payload.snapshot.length,1);
+ trimmed.ticket.fail();
+ assert.match(q('.tdr-tip').textContent,/批注已保留/);
+ assert.equal(controller.status().notes,1);
+ const emptyText=await tdrPrepareMerge(centralThread,'here','idle',0,composer.current,'   ');
+ assert.equal(emptyText.merged,emptyText.payload.summary);
+ emptyText.ticket.abort();
+ const merged=await tdrPrepareMerge(centralThread,'here','idle',0,composer.current,'请润色这段');
+ tdrAccepted(merged.ticket,'central-message');
+ assert.equal(controller.status().notes,0);
+ assert.equal(merged.ticket.id,'central-message');
+ assert.equal(q('.tdr-mode').getAttribute('aria-pressed'),'false');
+ assert(!mergeRoot.classList.contains('tdr-active'));
+ assert.equal(q('.tdr-stage').hidden,true);
+ assert.equal(q('.tdr-count').hidden,true);
+ assert.match(q('.tdr-tip').textContent,/已提交给当前 Agent/);
+ console.log('PASS side annotations merge into central send, blocked states and single-Escape exit from editor');
+};

@@ -3,6 +3,14 @@ const {BrowserWindow,ipcMain,dialog}=require('electron'),fs=require('node:fs'),p
 const base=path.join(process.resourcesPath,'weave','services')
 function localId(){try{return fs.readFileSync(path.join(process.env.T3CODE_HOME,'userdata','environment-id'),'utf8').trim()}catch{return null}}
 let win,owner,reviewing=false;
+let unlink=()=>{};
+function bindMonitor(parent,popup){
+ unlink()
+ owner=parent.webContents
+ const close=()=>{if(!popup.isDestroyed())popup.destroy()}
+ parent.once('closed',close)
+ unlink=()=>{parent.removeListener('closed',close);owner=null;unlink=()=>{}}
+}
 function exec(a){
  return new Promise(resolve=>{
  const p=cp.execFile(process.env.TP_PYTHON,['-B','-X','utf8',path.join(base,'backend.py')],{windowsHide:true,timeout:75000,maxBuffer:10*1024*1024,env:{...process.env,NO_PROXY:'127.0.0.1,localhost',no_proxy:'127.0.0.1,localhost'}},(err,out)=>{
@@ -18,11 +26,19 @@ ipcMain.handle('t3-research',async(e,a)=>{
   if(!['monitor','focus'].includes(a.op))throw Error()
  }else if(!/^t3code:\/\/app(?:\/|$)/.test(e.senderFrame.url)||(!['monitor','window'].includes(a.op)&&(!a.env||a.env!==localId())))return {error:'仅支持本机项目'};
  if(a.op==='window'){
-  owner=e.sender
+  const parent=BrowserWindow.fromWebContents(e.sender)
+  if(!parent||parent.isDestroyed())throw Error()
   if(!win||win.isDestroyed()){
    win=new BrowserWindow({title:'实验监控 · Agent Weave',width:650,height:840,minWidth:380,minHeight:430,autoHideMenuBar:true,webPreferences:{preload:path.join(base,'pop.cjs'),sandbox:true,webSecurity:true,contextIsolation:true,nodeIntegration:false}})
    win.setMenu(null);win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',ev=>ev.preventDefault())
-   win.on('closed',()=>win=null);await win.loadFile(path.join(base,'pop.html'))
+   const popup=win
+   bindMonitor(parent,popup)
+   popup.once('closed',()=>{if(win===popup){unlink();win=null}})
+   try{await popup.loadFile(path.join(base,'pop.html'))}
+   catch(error){if(!popup.isDestroyed())popup.destroy();throw error}
+   if(win!==popup||popup.isDestroyed())return {}
+  }else{
+   bindMonitor(parent,win)
   }
   if(win){win.restore();win.show();win.focus()}return {}
  }

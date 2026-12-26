@@ -32,21 +32,29 @@ def append(db,p,b):
             c.execute("INSERT INTO blocks VALUES(?,?,?,?,?)",(fid,k,end,s['axis'][k],buf))
         c.execute('INSERT OR REPLACE INTO files VALUES (?,?,?,?)',(fid,sig,end,int(time.time())))
 
+    if not prev or prev[0]!=sig or b['start']==0:
+        try:
+            from curve_history import catalog,remember
+            with catalog(db) as meta:remember(meta,p,sig)
+        except (ImportError,sqlite3.Error,OSError):pass
+
 def read_curve(db,snapshot,key,k):
     if not isinstance(key,str) or not isinstance(k,str):return {}
     j=snapshot.get('items',{}).get(key,{})
     p=j.get('log')
     t=snapshot.get('streams',{}).get(p,{})
     if not p or j.get('sharedLog') or k not in t.get('curves',{}) or not t.get('cursor') or not db.exists():return {}
-    fid=identity(p)
+    return stored_series(db,identity(p),k,t['cursor'][0],t['cursor'][1],snapshot['stamp'])
+
+def stored_series(db,fid,k,sig,limit,stamp):
     with contextlib.closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True,timeout=2)) as c:
         c.execute('BEGIN')
         rec=c.execute('SELECT sig,pos FROM files WHERE fid=?',(fid,)).fetchone()
-        if not rec or rec[0]!=t['cursor'][0]:return {}
-        if rec[1]<t['cursor'][1]:return {'pending':int(100*rec[1]/max(1,t['cursor'][1]))}
+        if not rec or rec[0]!=sig:return {}
+        if rec[1]<limit:return {'pending':int(100*rec[1]/max(1,limit))}
         units=set()
         xs=[];ys=[];count=0;stride=1
-        for u,b in c.execute("SELECT unit,points FROM blocks WHERE fid=? AND metric=? AND pos<=? ORDER BY pos",(fid,k,t['cursor'][1])):
+        for u,b in c.execute("SELECT unit,points FROM blocks WHERE fid=? AND metric=? AND pos<=? ORDER BY pos",(fid,k,limit)):
             x,y=json.loads(zlib.decompress(b))
             if not y:continue
             units.add(u)
@@ -64,4 +72,4 @@ def read_curve(db,snapshot,key,k):
                 idx.update([min(r,key=ys.__getitem__),max(r,key=ys.__getitem__)])
             idx=sorted(idx)
             xs=[xs[i] for i in idx];ys=[ys[i] for i in idx]
-        return dict(x=xs,y=ys,unit=unit,count=count,stride=stride,stamp=snapshot['stamp'])
+        return dict(x=xs,y=ys,unit=unit,count=count,stride=stride,stamp=stamp)

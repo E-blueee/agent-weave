@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5">
+<meta name="color-scheme" content="light dark">
+<style>
+:root{font:14px system-ui,sans-serif;--bg:#f2f3f6;--ink:#212632;--tile:#fff;--muted:#626b7a;--line:#dde1e8;--accent:#166754}
+@media(prefers-color-scheme:dark){:root{--bg:#17181c;--ink:#eceff4;--muted:#b9c0cb;--tile:#24262c;--line:#393e46;--accent:#8edef0}}
+body{margin:0;background:var(--bg);color:var(--ink);overflow-anchor:none}
+header{position:sticky;top:0;box-sizing:border-box;z-index:1;background:var(--tile);height:48px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+button{color:var(--accent);background:transparent;border:0;font:inherit;min-height:42px;min-width:42px;padding:0 8px;cursor:pointer}
+button:disabled{opacity:.35}button:active{background:var(--bg);border-radius:12px}
+nav{display:flex;align-items:center;gap:4px}#pages{font-weight:600;font-size:15px}#prev,#next{font-size:25px}
+#status{text-align:center;color:var(--muted);margin:20vh auto 8px;max-width:26em;padding:0 24px;line-height:1.8}
+#reload{margin:auto;display:block}[hidden]{display:none!important}
+main{max-width:1500px;margin:auto;padding:0 10px 20px}
+section{scroll-margin-top:48px;padding-top:12px}
+label{font-size:12px;color:var(--muted);display:block;padding:0 4px 6px;font-variant-numeric:tabular-nums}
+section[aria-current] label{color:var(--accent);font-weight:600}
+figure{margin:0;background:var(--tile);box-shadow:0 1px 5px #0002;position:relative;display:grid;place-items:center;color:var(--muted);overflow:hidden}
+canvas{width:100%;height:100%;position:absolute;inset:0;background:white}
+article{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;background:var(--tile);border-radius:8px;margin:8px 0 2px;padding:12px}
+</style></head>
+<body><header hidden><nav><button id="prev">‹</button><span id="pages"></span><button id="next">›</button></nav>
+<button hidden id="notes"></button></header>
+<div id="status">…</div><button hidden id="reload"></button><main></main><script src="/viewer.js"></script></body></html>

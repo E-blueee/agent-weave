@@ -24,5 +24,37 @@
   ],
   "archive": [
     "common/shared/archive.js"
+  ],
+  "desktop-updates": [
+    "common/updates.py",
+    "common/shared/update-ipc.cjs",
+    "common/shared/update-panel.js",
+    "common/shared/update-panel.css"
+  ],
+  "markdown-review": [
+    "common/ui/FilePreviewPanel-8.js"
+  ],
+  "pdf-review": [
+    "common/ui/pdf-review.js",
+    "common/ui/FilePreviewPanel-8.js"
+  ],
+  "markdown-outline": [
+    "common/shared/outline.js",
+    "common/shared/outline.css"
+  ],
+  "mobile-rpc": [
+    "common/protocol/mobile",
+    "common/services/mobile_experiments.py"
+  ],
+  "android": [
+    "mobile/shared",
+    "mobile/android"
+  ],
+  "curve-history": [
+    "common/services/curve_history.py",
+    "common/services/curve_store.py"
+  ],
+  "memory-progress": [
+    "common/services/progress.py"
   ]
 }

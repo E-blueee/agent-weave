@@ -11,7 +11,7 @@ from test_build import normalized
 
 def chat(root):
     for name in ('linux','windows'):
-        env = dict(os.environ, HOME=str(root/name), USERPROFILE=str(root/name))
+        env = dict(os.environ, HOME=str(root/name), USERPROFILE=str(root/name), TP_CHROME_DOCK='0')
         subprocess.run(['node',str(ROOT/'test_chat.cjs')],env=env,check=True,
                        input=desktop_chat(target(name)).encode(),timeout=10)
 
@@ -44,6 +44,7 @@ def helpers(root):
     with sqlite3.connect(base/'memory/memory.sqlite') as c:
         c.execute('create table projects(id,t3,root,mode,state)')
         c.execute('insert into projects values(?,?,?,?,?)',('example',pid,str(work),'path','正常'))
+    c.close()
     with sqlite3.connect(home/'userdata/statev2.sqlite') as c:
         c.execute('create table projection_projects(project_id,workspace_root,deleted_at,archived_at)')
         c.execute('insert into projection_projects values(?,?,null,null)',(pid,str(work)))

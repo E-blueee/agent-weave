@@ -50,6 +50,7 @@
     wc.on('did-finish-load',()=>update(true));
     wc.on('did-navigate-in-page',(_,url,main)=>{if(main)update(true)});
     wc.on('render-process-gone',()=>errorPanel(st,'Chat 页面意外退出，请重新打开。'));
+    clearTimeout(st.deadline);
     st.win.contentView.addChildView(view);
     layoutView(st);
     wc.loadURL(st.dest).catch(err=>{

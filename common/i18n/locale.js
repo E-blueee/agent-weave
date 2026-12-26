@@ -26,6 +26,8 @@ const awLanguage = (() => {
     偏好: "Preference",
     环境: "Environment",
     项目摘要: "Project summary",
+    科研知识: "Research knowledge",
+    实验结论: "Experimental findings",
     项目知识: "Project knowledge",
     验证结论: "Findings",
     失败经验: "Lessons learned",
@@ -116,6 +118,8 @@ const awLanguage = (() => {
     "记录事实、适用条件或决定。请勿填入敏感信息。":
       "Enter a fact, condition or decision. Leave out sensitive information.",
     "优先加载（仍受预算限制）": "Prioritize within the context budget",
+    "允许其他项目按需检索此条科研知识、实验结论或失败经验":
+      "Share research knowledge, experimental findings or lessons with other projects",
     "允许其他项目按需检索此条项目知识、验证结论或失败经验":
       "Share project knowledge, findings or lessons with other projects",
     "仅统计本地服务返回当前版本的次数，不代表模型采纳了内容":
@@ -186,6 +190,8 @@ const awLanguage = (() => {
     重新读取本地额度快照: "Reload the local snapshot",
     "显示剩余额度，各账户和资源池单独列出。刷新读取本地快照。":
       "Balances are shown by account and pool. Refresh reads the local snapshot.",
+    未登录: "Signed out",
+    已登录: "Signed in",
     暂不可用: "Unavailable",
     查询中: "Checking",
     旧: "Stale",
@@ -208,15 +214,31 @@ const awLanguage = (() => {
     附加: "Add-on",
     组织: "Org",
   };
-  let language = navigator.language?.startsWith("zh") ? "zh-CN" : "en";
+  let preference = "auto";
+  const resolve = () => preference !== "auto" ? preference :
+    /^zh(?:$|[-_])/i.test(document.documentElement.lang || navigator.language) ? "zh-CN" : "en";
+  let language = resolve();
+  function sync() {
+    const next = resolve();
+    if (next === language) return;
+    language = next;
+    window.dispatchEvent(new Event("aw-language-change"));
+  }
+  new MutationObserver(sync).observe(document.documentElement, { attributes:true, attributeFilter:["lang"] });
+  function subscribe(update) {
+    window.addEventListener("aw-language-change", update);
+    return () => window.removeEventListener("aw-language-change", update);
+  }
+  const locale = () => language;
   return {
-    locale: () => language,
+    locale,
+    useLocale: () => Q.useSyncExternalStore(subscribe, locale),
     t: (key) => (language === "en" && Object.hasOwn(en, key) ? en[key] : key === "待同步 T3 路径" ? "待同步 Agent Weave 路径" : key),
     pick: (zh, english) => (language === "en" ? english : zh),
     use(next) {
-      if (!["zh-CN", "en"].includes(next) || language === next) return;
-      language = next;
-      window.dispatchEvent(new Event("aw-language-change"));
+      if (!["auto", "zh-CN", "en"].includes(next)) return;
+      preference = next;
+      sync();
     },
   };
 })();

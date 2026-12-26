@@ -31,7 +31,7 @@ function useWorkspaceArchive(groups, allowed, scope, clearSelection) {
     try {
       if (archive) {
         const suffix = group.memberProjects.length > 1 ? awLanguage.pick('（包括关联的 ',' (including ')+group.memberProjects.length+awLanguage.pick(' 个环境）',' environments)') : '';
-        const ok = await O().dialogs.confirm(awLanguage.pick('归档「','Archive “')+group.displayName+awLanguage.pick('」','”')+suffix+awLanguage.pick('？\n\n项目及其对话会从侧栏收起。文件、对话和草稿都会保留，正在运行的任务会继续。\n可从左下角「工作区归档」恢复。','?\n\nHide this workspace and its chats in the sidebar. Files, drafts and running tasks are preserved.\nRestore it from Workspace archive.'));
+        const ok = await O().dialogs.confirm(awLanguage.pick('归档「','Archive “')+group.displayName+awLanguage.pick('」','”')+suffix+awLanguage.pick('？\n\n项目及其对话会从侧栏收起。文件、对话和草稿都会保留，正在运行的任务会继续。\n可在「设置 → 归档 → 工作区」中恢复。','?\n\nHide this workspace and its chats in the sidebar. Files, drafts and running tasks are preserved.\nRestore it in Settings → Archive → Workspaces.'));
         if (!ok) return;
       }
       const target = current(group);
@@ -47,61 +47,76 @@ function useWorkspaceArchive(groups, allowed, scope, clearSelection) {
   });
   return {scope:visible,items,allowed,busy,change};
 }
-function WorkspaceArchive({store}) {
-  const h = Q.createElement;
-  const dialog = Q.useRef(null);
-  const [open,setOpen] = Q.useState(false);
+
+// A linked project can span machines. Only mutate the members shown by the
+// settings scope, and keep already archived members separate from active ones.
+function workspaceSettingsGroups(groups, scope) {
+  const machines = new Set(scope.environmentIds);
+  const projects = scope.kind === 'project' || scope.kind === 'checkout'
+    ? new Set(scope.members.map(yK)) : null;
+  return groups.filter(workspaceArchiveEligible).flatMap(group => {
+    const members = group.memberProjects.filter(p => machines.has(p.environmentId) &&
+      (!projects || projects.has(p.environmentId + ':' + p.id)));
+    return [true, false].flatMap(archived => {
+      const subset = members.filter(p => (p.archivedAt != null) === archived);
+      if (!subset.length) return [];
+      return [{...group, archived, workspaceRoot:subset[0].workspaceRoot,
+        memberProjects:subset, memberProjectRefs:subset.map(p => ({environmentId:p.environmentId,projectId:p.id}))}];
+    });
+  });
+}
+
+export function WorkspaceArchive({scope,threadCount,Section,Row,Button,children}) {
+  const h = Q.createElement, t = awLanguage.pick;
+  awLanguage.useLocale();
+  const groups = aL();
+  const {canPinProjectGroup} = JF();
+  const scoped = Q.useMemo(() => workspaceSettingsGroups(groups,scope), [groups,scope]);
+  const store = useWorkspaceArchive(scoped,canPinProjectGroup,null,()=>{});
+  const [workspaces,showWorkspaces] = Q.useState(false);
   const [archived,setArchived] = Q.useState(true);
   const [term,setTerm] = Q.useState('');
-  const count = store.items.filter(g=>g.archived).length;
-  const rows = open ? store.items.filter(g=>g.archived === archived &&
-    [g.displayName,g.workspaceRoot].some(x=>String(x).toLowerCase().includes(term.trim().toLowerCase()))) : [];
-  const tab = (value,label,n) => h('button',{type:'button','aria-pressed':archived===value,
-    onClick:()=>{setArchived(value);setTerm('')}},label+' '+n);
-  return h('div',{className:'wa-dock'},
+  const count = store.items.filter(g => g.archived).length;
+  const toggle = (value,label,n) => h('button',{type:'button','aria-pressed':workspaces===value,
+    onClick:()=>showWorkspaces(value)},label,h('span',null,n));
+  const search = t('搜索项目名或路径','Search by name or path');
+  const query = term.trim().toLowerCase();
+  const rows = store.items.filter(g => g.archived===archived &&
+    [g.displayName,...g.memberProjects.map(p=>p.workspaceRoot)].some(v=>String(v||'').toLowerCase().includes(query)));
+  const action = archived ? t('恢复','Restore') : t('归档','Archive');
+  return h(Q.Fragment,null,
     h('style',null,`
-      .wa-dock{flex:none;padding:3px 8px;color:var(--sidebar-foreground);font-size:13px}
-      .wa-dock button{cursor:pointer;border-radius:8px;padding:6px 10px;font:inherit;display:flex;align-items:center;gap:8px}
-      .wa-dock button:enabled:hover,.wa-dock button[aria-pressed=true]{background:var(--sidebar-accent,var(--secondary))}
-      .wa-dock button:disabled{opacity:.55;cursor:default}
-      .wa-dock button:focus-visible,.wa-dock input:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
-      .wa-dock .wa-entry{width:100%;height:32px;text-align:left}
-      .wa-dock .wa-count{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted-foreground)}
-      .wa-dialog{margin:auto;background:var(--background);color:var(--foreground);border:1px solid var(--border);border-radius:16px;padding:18px;width:min(490px,94vw);max-height:85vh;box-shadow:0 18px 65px #0003;font-size:13px;overflow:auto}
-      .wa-dialog::backdrop{background:#151a224f}
-      .wa-dialog header,.wa-dialog nav,.wa-dialog section{display:flex;align-items:center;gap:8px}
-      .wa-dialog header{justify-content:space-between;font-size:16px}
-      .wa-dialog nav{margin:14px 0 10px}
-      .wa-dialog p,.wa-dialog small{color:var(--muted-foreground);font-size:12px}
-      .wa-dialog p{line-height:1.6;margin:4px 0}
-      .wa-dialog input{border:1px solid var(--border);border-radius:8px;width:100%;padding:7px 10px;background:transparent;color:inherit;margin-bottom:8px}
-      .wa-dialog article{max-height:42vh;overflow:auto;overscroll-behavior:contain}
-      .wa-dialog section{padding:10px 2px;border-top:1px solid var(--border)}
-      .wa-dialog section div{flex:1;min-width:0}
-      .wa-dialog section span,.wa-dialog section small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;display:block}
-      .wa-dialog section button{border:1px solid var(--border);flex:none}
-      .wa-dialog .wa-empty{text-align:center;padding:24px 0}
+      .wa-tabs{display:flex;gap:3px;background:var(--muted);border-radius:10px;padding:3px;width:fit-content;max-width:100%;flex-wrap:wrap}
+      .wa-tabs button{display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--muted-foreground)}
+      .wa-tabs button:hover{color:var(--foreground)}
+      .wa-tabs button[aria-pressed=true]{background:var(--background);color:var(--foreground);box-shadow:0 1px 3px #0002;font-weight:500}
+      .wa-tabs span{font-size:11px;font-variant-numeric:tabular-nums}
+      .wa-filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+      .wa-filter input,.wa-filter select{font-size:13px;min-width:0;background:var(--background);color:var(--foreground);border:1px solid var(--border);border-radius:8px;padding:7px 10px}
+      .wa-filter input{flex:1 1 180px}
+      .wa-tabs button:focus-visible,.wa-filter :focus-visible{outline:2px solid var(--ring);outline-offset:1px}
     `),
-    h('button',{type:'button',className:'wa-entry','aria-haspopup':'dialog',
-      onClick:()=>{setArchived(true);setTerm('');setOpen(true);dialog.current.showModal()}},
-      h('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.7,strokeLinejoin:'round','aria-hidden':true},
-        h('path',{d:'M3 4h18v5H3z M5 9v11h14V9 M9 13h6'})),
-      awLanguage.pick('工作区归档','Workspace archive'),h('span',{className:'wa-count'},count||'')),
-    h('dialog',{ref:dialog,className:'wa-dialog','aria-label':awLanguage.pick('工作区归档','Workspace archive'),onClose:()=>setOpen(false),
-      onKeyDown:e=>e.stopPropagation()},
-      h('header',null,h('strong',null,awLanguage.pick('工作区归档','Workspace archive')),h('button',{type:'button','aria-label':awLanguage.pick('关闭','Close'),onClick:()=>dialog.current.close()},'×')),
-      h('p',null,awLanguage.pick('归档会收起项目和对话，保留文件、草稿和运行中的任务。','Hide projects and chats while keeping files, drafts and running tasks.')),
-      h('nav',null,tab(true,awLanguage.pick('已归档','Archived'),count),tab(false,awLanguage.pick('可归档','Available'),store.items.length-count)),
-      h('input',{type:'search',value:term,'aria-label':awLanguage.pick('搜索项目名或路径','Search by name or path'),placeholder:awLanguage.pick('搜索项目名或路径','Search by name or path'),onChange:e=>setTerm(e.target.value)}),
-      h('article',{'aria-live':'polite'},rows.length ? rows.map(group=>{
-        const allowed=store.allowed(group);
-        const path=group.workspaceRoot || '';
-        const name=group.displayName;
-        const action=archived?awLanguage.pick('恢复','Restore'):awLanguage.pick('归档','Archive');
-        return h('section',{key:group.projectKey},
-          h('div',null,h('span',{title:name},name),h('small',{title:path},path),
-            !allowed && h('small',null,awLanguage.pick('当前环境不支持或没有操作权限','Not available in this environment or access denied'))),
-          h('button',{type:'button',disabled:store.busy||!allowed,'aria-label':action+' '+name,
-            onClick:()=>store.change(group,!archived)},action));
-      }) : h('p',{className:'wa-empty'},term?awLanguage.pick('没有匹配的项目','No matching projects'):archived?awLanguage.pick('暂无归档。右键项目名，选择「归档工作区」。','No archived workspaces. Right-click a project to archive it.'):awLanguage.pick('没有可归档的项目','No workspaces available')))));
+    h('div',{className:'wa-tabs',role:'group','aria-label':t('归档类型','Archive type')},
+      toggle(false,t('对话','Threads'),threadCount),toggle(true,t('工作区','Workspaces'),count)),
+    !workspaces ? children : h('div',null,
+      h('div',{className:'wa-filter'},
+        h('select',{'aria-label':t('工作区状态','Workspace status'),value:archived?'archived':'available',
+          onChange:e=>{setArchived(e.target.value==='archived');setTerm('')}},
+          h('option',{value:'archived'},t('已归档','Archived')+' ('+count+')'),
+          h('option',{value:'available'},t('可归档','Available')+' ('+(store.items.length-count)+')')),
+        h('input',{type:'search',value:term,placeholder:search,'aria-label':search,onChange:e=>setTerm(e.target.value)})),
+      h(Section,{title:archived?t('已归档的工作区','Archived workspaces'):t('可归档的工作区','Available workspaces'),
+        description:t('归档会收起工作区及其对话，保留文件、草稿和运行中的任务。单独归档的对话可在「对话」中恢复。',
+          'Archiving hides a workspace and its chats. Files, drafts and running tasks stay intact. Restore individually archived chats under Threads.')},
+        rows.length ? rows.map(group=>{
+          const allowed = store.allowed(group);
+          const paths = group.memberProjects.map(p=>[p.environmentLabel,p.workspaceRoot].filter(Boolean).join(' · ')).join(' / ');
+          return h(Row,{key:group.projectKey,title:group.displayName,
+            description:h('span',{className:'block truncate',title:paths},allowed?paths:t('当前环境不支持或没有操作权限','Unavailable or permission denied')),
+            control:h(Button,{type:'button',size:'sm',variant:'outline',disabled:store.busy||!allowed,
+              'aria-label':action+' '+group.displayName,onClick:()=>store.change(group,!archived)},action)});
+        }) : h(Row,{title:query?t('没有匹配的工作区','No matching workspaces'):archived?
+          t('暂无已归档的工作区','No archived workspaces'):t('没有可归档的工作区','No available workspaces'),
+          description:query?t('试试其他名称或路径。','Try another name or path.'):archived?
+            t('在侧栏右键项目名，或切换到「可归档」。','Right-click a project in the sidebar or select Available.'):null}))));
 }

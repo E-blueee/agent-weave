@@ -1,0 +1,25 @@
+"""Offline preview-only tests. Dependencies live outside the checkout."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+root=Path(__file__).resolve().parents[1]
+cfg=json.loads((root/'versions.json').read_text())
+mobile=cfg['androidSource']
+assert mobile['protocol']==cfg['protocol']
+text=(root/'mobile/android/apply_android.py').read_text(encoding='utf8')
+assert 'versionCode '+str(mobile['build'])+'\\n' in text
+assert 'versionName "'+mobile['version']+'"' in text
+assert (root/'common/protocol/mobile/server.mjs').is_file()
+for test in ('test_curve_history.py','test_mobile_experiments.py','test_ddp_monitor.py','tests/update.py','tests/update_panel.py'):
+    subprocess.run([sys.executable,'-B',test],check=True,cwd=root)
+for test,dep in [('tests/update_ipc',None),('test_mobile_quota',None),('test_monitor_window',None),
+                 ('test_native_integration','JSDOM'),('test_curve_history','JSDOM'),
+                 ('mobile/android/test_update_transfer','TS'),('mobile/android/test_project_view','TS'),
+                 ('mobile/android/test_pptx','JSDOM')]:
+    subprocess.run(['node',test+'.cjs']+([os.environ[dep]] if dep else []),check=True,cwd=root)
+if os.environ.get('AW_MOBILE_TREE'):
+    subprocess.run(['node','mobile/android/test_integration.cjs',os.environ['TS'],
+                    os.environ['AW_MOBILE_TREE']],cwd=root,check=True)

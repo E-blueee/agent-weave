@@ -130,6 +130,7 @@
     if (r.error) throw Error(t(r.error));
     return r;
   };
+  const needsLink = (p) => !["正常", "已归档", "已移除", "已解除"].includes(p.state);
   const project = (id) => {
     const p = data.projects.find((x) => x.id === id);
     return p ? pretty(p) : id ? t("历史项目") : t("全局");
@@ -191,7 +192,7 @@
         current.title = t("当前对话所在项目");
         button.append(current);
       }
-      if (p.state !== "正常") button.append(dom("span", "muted", "!"));
+      if (needsLink(p)) button.append(dom("span", "muted", "!"));
       button.append(num);
       return button;
     }
@@ -222,7 +223,7 @@
       output.replaceChildren(
         muted(
           pick(
-            "预计提供 " + r.count + " 条 · 约 " + r.tokens + " 个词元",
+            "预计提供 " + r.count + " 条 · 约 " + r.tokens + " token",
             "Notes to include: " + r.count + " · ~" + r.tokens + " tokens",
           ),
         ),
@@ -340,7 +341,9 @@
       form,
       ta,
       check(t("优先加载（仍受预算限制）"), pin, (v) => (pin = v)),
-      check(t("允许其他项目按需检索此条项目知识、验证结论或失败经验"), share, (v) => (share = v)),
+      check(t(data.kinds.includes("科研知识")
+        ? "允许其他项目按需检索此条科研知识、实验结论或失败经验"
+        : "允许其他项目按需检索此条项目知识、验证结论或失败经验"), share, (v) => (share = v)),
       bar(
         btn(
           "保存",
@@ -463,7 +466,10 @@
       );
     }
     source.append(actions);
-    return card(title, body(r.body), tail, source);
+    const context = [];
+    if (r.kind === "当前任务" && r.turnTitle)
+      context.push(muted(r.turnTitle + (r.turnNo ? pick(" · 第 " + r.turnNo + " 轮", " · Turn " + r.turnNo) : "")));
+    return card(title, ...context, body(r.body), tail, source);
   }
   function render() {
     if (!data) return;
@@ -484,8 +490,10 @@
         },
         t === tab && !detail && (t !== "项目" || scope === "*") ? "selected" : "",
       );
-      if (t === "待确认" || t === "冲突") {
-        const n = data.notes.filter((r) => r.state === t).length;
+      if (t === "待确认" || t === "冲突" || t === "项目关联") {
+        const n = t === "项目关联"
+          ? data.projects.filter(needsLink).length
+          : data.notes.filter((r) => r.state === t).length;
         if (n) b.append(dom("span", "project-count", String(n)));
       }
       nav.append(b);
@@ -509,7 +517,7 @@
             "",
             pick("已提供的记忆 · 约 ", "Delivered notes · ~") +
               u.tokens +
-              pick(" 个词元", " tokens"),
+              pick(" token", " tokens"),
           ),
           btn("返回", () => {
             detail = null;
@@ -526,7 +534,13 @@
             ),
         ),
       );
-      for (const [id, v] of JSON.parse(u.refs)) {
+      const refs = JSON.parse(u.refs);
+      if (!refs.length)
+        main.append(muted(pick(
+          "本次没有引用单条记忆。估算用量可能来自检索提示或资料片段。",
+          "No individual notes were referenced. The estimate can include search hints or excerpts.",
+        )));
+      for (const [id, v] of refs) {
         const r = data.notes.find((n) => n.id === id);
         if (r?.rev === v) main.append(note(r));
         else
@@ -553,10 +567,11 @@
     if (tab === "设置") {
       const languages = select(
         [
+          ...(data.canFollowT3 ? [["auto", pick("跟随 Agent Weave", "Follow Agent Weave")]] : []),
           ["en", "English"],
           ["zh-CN", "简体中文"],
         ],
-        locale(),
+        data.config.language || locale(),
       );
       languages.setAttribute("aria-label", pick("界面语言", "Language"));
       languages.onchange = async () => {
@@ -569,7 +584,7 @@
           render();
           refresh();
         } catch (error) {
-          languages.value = locale();
+          languages.value = data.config.language || locale();
           warn.textContent = error.message;
         } finally {
           languages.disabled = false;
@@ -627,7 +642,7 @@
               await load();
             }),
           ),
-          muted("~/.agent-weave-desktop/memory/backups/"),
+          muted(data.backupDir || "~/.agent-weave-desktop/memory/backups/"),
           body(data.backups.join("\n")),
         ),
       );
@@ -666,7 +681,7 @@
                   s.loads + " hits / " + s.calls + " lookups · ~",
                 ) +
                   s.tokens +
-                  pick(" 个词元", " tokens"),
+                  pick(" token", " tokens"),
               ),
             ),
           ),
@@ -689,7 +704,8 @@
           ),
         ),
       );
-      for (const p of data.projects) {
+      const projects = [...data.projects].sort((a, b) => Number(needsLink(b)) - Number(needsLink(a)));
+      for (const p of projects) {
         const x = card(
           bar(dom("strong", "", p.folder), muted(t(p.state) + " · " + t(p.mode))),
           body(p.root),
@@ -770,7 +786,9 @@
     inp.value = query;
     inp.style.flex = "1";
     const list = dom("div");
+    let showUpdates = false;
     function show() {
+      let folded = 0;
       list.replaceChildren();
       query = inp.value;
       const term = query.trim().toLowerCase();
@@ -787,7 +805,15 @@
         if (scope !== "*" && r.pid !== scope) return false;
         if (tab === "回收站") return r.state === "回收站";
         if (r.state === "回收站") return false;
-        if (tab === "已归档") return r.state === "归档";
+        if (tab === "已归档") {
+          if (r.state !== "归档") return false;
+          if (!term && !kindFilter && !r.pin && r.kind === "索引" && r.agent === "本机索引" &&
+              /^(资料已更新|Document updated) · /.test(r.body)) {
+            folded++;
+            return showUpdates;
+          }
+          return true;
+        }
         if (r.state === "归档") return false;
         if (
           (tab === "全局" && r.pid) ||
@@ -818,6 +844,12 @@
               ),
             );
       list.append(muted(pick("共 " + match.length + " 条记忆", "Notes: " + match.length)));
+      if (folded) list.append(btn(
+        pick(showUpdates ? "收起自动索引记录" : "显示自动索引记录",
+             showUpdates ? "Hide automatic index updates" : "Show automatic index updates") + " · " + folded,
+        () => { showUpdates = !showUpdates; show(); },
+        "quiet",
+      ));
       if (!match.length && list.childElementCount === 1) {
         const filtered = !!(query || kindFilter || stateFilter);
         const msg = filtered
@@ -874,7 +906,10 @@
             muted(project(r.pid) + " / " + r.ref),
             body(r.snippet),
             btn("提取为候选", () =>
-              editor({ body: r.snippet, pid: r.pid, state: "待确认", kind: "项目知识" }),
+              editor({
+                body: r.snippet, pid: r.pid, state: "待确认",
+                kind: data.kinds.includes("科研知识") ? "科研知识" : "项目知识",
+              }),
             ),
           ),
         );
@@ -974,19 +1009,23 @@
       count.textContent = !r.enabled
         ? t("已暂停")
         : r.pending
-          ? pick("待核对 ", "Pending ") + r.pending
+          ? pick("提醒 ", "Alerts ") + r.pending
           : "";
+      count.title = r.pending && r.enabled
+        ? pick("查看待确认记忆、冲突和项目关联", "Review pending notes, conflicts and project links")
+        : "";
       current = r.latest;
+      const refs = current && JSON.parse(current.refs).length;
       foot.style.display = current ? "flex" : "none";
       foot.textContent = current
-        ? pick(
-            "本轮 · " + JSON.parse(current.refs).length + " 条 · 约 ",
-            "This turn · " + JSON.parse(current.refs).length + " notes · ~",
-          ) +
+        ? (refs
+            ? pick("本轮 · " + refs + " 条 · 约 ", "This turn · " + refs + " notes · ~")
+            : pick("附加上下文 · 约 ", "Extra context · ~")) +
           current.tokens +
-          pick(" 个词元", " tokens")
+          pick(" token", " tokens")
         : "";
     } catch {
+      count.title = "";
       count.textContent = t("离线");
       foot.style.display = "none";
     } finally {

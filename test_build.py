@@ -1,9 +1,62 @@
 """Use extracted official x64 application directories, never an active profile."""
-import sys, tempfile, subprocess, json
+import os, sys, tempfile, subprocess, json
 from pathlib import Path
 from common import bundle
 from common.deploy import Installation
 from common.targets import ROOT, target
+
+def check_outline(server, root):
+    module = server.read(bundle.PREFIX+'FilePreviewPanel-xjqr0wvm.js')
+    pdf = server.read(bundle.PREFIX+'PdfViewer-4XCvnpxc.js')
+    assert b'Z&&!l&&d&&(/\\.(pptx|docx|pdf)$/i.test(Z)' in module
+    assert bundle.src('ui/pdf-review.js').encode() in pdf
+    assert b"tdrPdfRevision(t);n=jl(t)" in pdf and b"'data-t3-page':n+1" in pdf
+    assert b"tdrPdfVersions.get(f)" in pdf and b"tdrPdfVersions.get(j)" in pdf
+    for marker in (b'useTmReading(JSON.stringify([r,i,d.threadId,F,x]))',b'Sn=xn&&Kt,Cn=',b'Ba,{tmLine:b,tmRequest:x,',b'function finishMd(',
+                   b'window.t3DocReview||(window.t3DocReview={sessions:new Map()})',
+                   b'function exitSelection(){cancel();active=false;open=false;clearTip()}',
+                   b'claim:()=>{if(busy||ac.signal.aborted)return false;busy=true;refresh();return true}'):
+        assert marker in module,marker
+    settings=server.read(bundle.PREFIX+'SettingsPanels-CjKb4YoN.js')
+    assert b'children:[(0,$.jsx)(AwPersonalUpdates,{}),m,C]' in settings
+    assert bundle.src('shared/update-panel.js').strip().encode() in settings
+    subprocess.run(['node','--input-type=module','--check'], input=settings, check=True, timeout=15)
+    assert b'X.createElement(TmOutline,{key:u,root:s,list:c,chunks:n' in module
+    assert bundle.src('shared/outline.js').encode() in module
+    assert bundle.style('outline.css').encode() in module
+    subprocess.run(['node','--input-type=module','--check'], input=module, check=True, timeout=15)
+    hooks=server.read(bundle.PREFIX+'diffRendering-DymrpUg7.js')
+    assert b'mathRenderingEnabled:R.pipe(W(M(!0)))' in hooks
+    assert bundle.src('ui/math-default.js').strip().encode() in hooks
+    assert b't3MathDefaultAllowed()' in hooks
+    subprocess.run(['node','--input-type=module','--check'], input=hooks, check=True, timeout=15)
+    thread=server.read(bundle.PREFIX+'ThreadRouteView-D9vnULoe.js')
+    for marker in (b'function tdrPrepareMerge(',b'tdrPrepareMerge(l,n,b,tt.current.length,k.current,Ue)',
+                   b'if(!controller.claim())',b'tdrTicket&&tdrAccepted(tdrTicket,on)',
+                   b'if(tdrTicket)tdrTicket.fail();if(Tn!==null)',b'if(tdrTicket&&tdrRestore)Bt=tdrRestore'):
+        assert marker in thread,marker
+    subprocess.run(['node','--input-type=module','--check'], input=thread, check=True, timeout=15)
+    if os.environ.get('JSDOM'):
+        # Use the packaged React and Markdown modules from this platform.
+        folder = root/'outline-test'
+        folder.mkdir()
+        (folder/'package.json').write_text('{"type":"module"}')
+        for name in ('collapsible-DDFZ63O2','diffRendering-DymrpUg7','preload-helper-WlkEuU2h',
+                     'chunkReloadGuard-BvU2sR9c','dialog-i4k-k6YL','observeResize-DG6V1Kf7',
+                     'property-information-CCwCWVQl','rolldown-runtime-9C0vUP4u',
+                     'ChatMarkdown-DeMNfQ00','katex-0uv3c7de','VoiceInputSetup-CZLMNSrr',
+                     'chevron-left-BkEMks1b','composerEventScope-D60U3Abb','filePreview-CRPJcUtX',
+                     'globe-CF4idTID','issueTrackers-Ce5x1_sV','lib-CYALCatD','lib-DgFVbBwm',
+                     'mic-Cx7oV9kT','pause-IixQiNpT','pencil-C2-rO_dd','play-C3AQWC3a',
+                     'purify.es-BiETyXrX','renderTokenLines-CRO6BSge','sideChatPane-430cjoVo',
+                     'text-wrap-CIvzGyoZ','type-Lkwr4x1c','useEnvironmentSpeechInput-BvY94hr_',
+                     'useFileMetadata-KOjhM_B3','zh-DBzoIcac'):
+            (folder/(name+'.js')).write_bytes(server.read(bundle.PREFIX+name+'.js'))
+        subprocess.run(['node','tests/outline.cjs',str(folder)], cwd=ROOT, check=True, timeout=30)
+        for mode in ('fresh','respect','on'):
+            subprocess.run(['node','tests/math.cjs',str(folder),mode], cwd=ROOT, check=True, timeout=30)
+    return bundle.sha(module+settings+pdf+hooks)
+
 
 def smoke(src,platform):
     system=target(platform)
@@ -20,6 +73,10 @@ def smoke(src,platform):
         assert deploy.status()['current']==first and 'source' not in deploy.status()
         require=bundle.require
         app=bundle.Archive(ver/'resources/app.asar')
+        if platform == 'linux':
+            icon = app.read('apps/desktop/prod-resources/icon.png')
+            assert icon == (system.DIR / 'agent-weave.png').read_bytes()
+            assert icon.startswith(b'\x89PNG\r\n\x1a\n') and icon[16:24] == (1024).to_bytes(4, 'big') * 2
         server=bundle.Archive(ver/'resources/server.asar') if platform=='windows' else app
         native = app.read('apps/desktop/dist-electron/main.cjs')
         assert b'APP_BASE_NAME = "Agent Weave"' in native
@@ -35,10 +92,17 @@ def smoke(src,platform):
             assert b'Agent Weave' in data and b'T3 Code' not in data and b'T3 Connect' in data
         if platform == 'linux':
             assert 'Name=Agent Weave' in (ver / 't3code.desktop').read_text()
-            assert app.read('apps/desktop/prod-resources/icon.png') == (system.DIR / 'agent-weave.png').read_bytes()
+        for script in ('main','preload'):
+            assert b'aw-personal-update' in app.read('apps/desktop/dist-electron/'+script+'.cjs')
         assert b'tpMemory' in app.read('apps/desktop/dist-electron/main.cjs')
         main=server.read(bundle.PREFIX+'main-BhaM5q58.js')
         assert all(tag in main for tag in [b'T3MachineStrip',b'WorkspaceArchive',b'window.T3FileReference',b'window.rxApp',b'awLanguage'])
+        settings=server.read(bundle.PREFIX+'_chat.settings.archived-Bnz_utSQ.js')
+        assert b'export function WorkspaceArchive' in main and b'wa-dock' not in main
+        assert b'WorkspaceArchive,{scope:m,threadCount:G' in settings
+        assert b'unarchiveThread' in settings and b'confirmAndDeleteThread' in settings
+        subprocess.run(['node',str(ROOT/'test_archive.cjs')],check=True,timeout=15)
+        subprocess.run(['node',str(ROOT/'test_sidebar.cjs')],check=True,timeout=15)
         assert b'personal:pick-project-folders' in app.read('apps/desktop/dist-electron/main.cjs')
         assert b'personalPickProjectFolders' in app.read('apps/desktop/dist-electron/preload.cjs')
         assert b'function PersonalCreateFolders' in main
@@ -73,11 +137,11 @@ def smoke(src,platform):
         print('PASS '+platform+' includes only its own native picker and service adapters')
         assert b'T3ProjectChats' in main and b't3-project-chat-v1' in desktop
         assert all((services/name).is_file() for name in ('history.py','project_chat.py','qoder_network.py'))
-        assert not (services/'dock.py').exists()
-        return normalized(system, main, desktop)
+        assert (services/'dock.py').exists()==(platform=='linux')
+        return (*normalized(system, main, desktop), check_outline(server, root))
 
 def normalized(system, main, desktop):
-    for part in ('native.js',):
+    for part in ('native.js','chat.cjs'):
         raw=(system.DIR/part).read_text(encoding='utf8').encode()
         assert desktop.count(raw)==1
         desktop=desktop.replace(raw,b'')

@@ -4,7 +4,8 @@ from pathlib import Path
 SRC=Path(__file__).resolve().parent
 from common.bundle import copy_services
 from common.targets import target
-for test in ('test_picker.cjs','common/shared/folders/test.cjs','common/shared/folders/test-create.cjs'):
+subprocess.run([sys.executable, '-B', str(SRC/'test_progress.py')],check=True,timeout=15)
+for test in ('tests/memory_policy.cjs','test_picker.cjs','common/shared/folders/test.cjs','common/shared/folders/test-create.cjs'):
     subprocess.run(['node',str(SRC/test)],check=True,timeout=15)
 with tempfile.TemporaryDirectory() as folder:
     root=Path(folder)
@@ -74,3 +75,25 @@ INSERT INTO orchestration_v2_projection_messages VALUES('t',null,'m','user',0,0,
     assert 'error' in invoke('backend.py',[dict(op='attach',pid='1')])[0]
     assert db.read_bytes()==original and not list(project.iterdir())
     print('PASS memory, empty context, quotas, contents, disabled monitor, original data unchanged')
+
+    # A memory request must neither create project files nor edit existing instructions.
+    guide=project/'AGENTS.md'
+    guide.write_bytes(b'Existing project instructions\n')
+    rule='每次发布前先检查示例'
+    question=rule+'（把这一条加入项目记忆中）'
+    assert invoke('worker.py',[dict(op='config',values={'record':True,'inject':True})])==[{'ok':True}]
+    c=sqlite3.connect(db)
+    c.execute("insert into orchestration_v2_projection_runs values('t','r','test',1,'completed',0,'2099',?)",
+              (json.dumps(dict(userMessageId='m')),))
+    c.execute("update orchestration_v2_projection_messages set run_id='r',payload_json=? where message_id='m'",
+              (json.dumps(dict(text=question,creationSource='web')),))
+    c.commit();c.close()
+    sync,view=invoke('worker.py',[dict(op='sync'),dict(op='view')])
+    assert sync=={'ok':True}
+    note,=[x for x in view['notes'] if x['kind']=='规则']
+    assert note['body']==rule and note['pid']==view['projects'][0]['id'] and not note['share']
+    assert guide.read_bytes()==b'Existing project instructions\n' and list(project.iterdir())==[guide]
+    guide.unlink()
+    assert invoke('worker.py',[dict(op='sync')])==[{'ok':True}]
+    assert not list(project.iterdir())
+    print('PASS worker saves to local project memory and leaves project files untouched')

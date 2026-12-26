@@ -1,4 +1,5 @@
 from core import *
+from progress import TurnProgress
 from contextlib import closing
 import itertools
 
@@ -213,6 +214,42 @@ def undo_runs(c, db):
     return changed
 
 
+_PROJECT_DEST = r"(?:加入|添加到|保存到|写入|存入|记入|记到|记录到)(?:本)?项目记忆[中里]?"
+_PROJECT_SUFFIX = re.compile(
+    r"(?:[，,。；;\s]+|[（(])(?:请|请你|帮我)?(?:把|将)?这(?:一)?(?:条|点|段|项|句话|个约定)"
+    + _PROJECT_DEST + r"[。！!]?[）)]?[。！!]?$"
+)
+
+
+def memory_request(text, pid):
+    """Return the scope and literal user text, never an inferred prior turn."""
+    if len(text) > 560 or text.endswith(("?", "？")):
+        return None
+    suffix = _PROJECT_SUFFIX.search(text)
+    direct = re.fullmatch(
+        r"(?:请|请你|帮我)?(?:(?:把|将)(.+?)" + _PROJECT_DEST + r"[。！!]?|"
+        + _PROJECT_DEST + r"[：:]\s*(.+))", text, re.S
+    )
+    scope = pid
+    if suffix:
+        body = text[:suffix.start()].strip()
+    elif direct:
+        body = (direct[1] or direct[2]).strip()
+    else:
+        match = re.fullmatch(
+            r"(?:(?:请|请你|帮我)?(?:记住|记一下|记下来|请记住)[，,:： ]*|(?:please )?remember(?: that)?[ :]+)(.+)",
+            text, re.S | re.I,
+        )
+        if not match:
+            return None
+        body = match[1].strip()
+        if body.lower().startswith(("全局", "所有项目", "以后所有", "globally:", "all projects:")):
+            scope = ""
+    if not 3 <= len(body) <= 480 or re.fullmatch(r"这(?:一)?(?:条|点|段|项|句话|个约定|件事|个)[。！!]?", body):
+        return None
+    return scope, body
+
+
 def auto(c, db):
     english = settings(c)["language"] == "en"
     # Completion signals are evidence of a turn, never proof an experiment succeeded.
@@ -233,7 +270,8 @@ def auto(c, db):
         m = json.loads(r["payload_json"])
         s = m.get("text", "").strip()
         if (
-            m.get("creationSource") not in ["web", "mobile"]
+            r["role"] != "user"
+            or m.get("creationSource") not in ["web", "mobile"]
             or not safe(s)
             or s.startswith("/")
         ):
@@ -246,14 +284,9 @@ def auto(c, db):
             (rid,),
         ).fetchone()
         a = (answer[0] or "") if answer else ""
-        explicit = re.fullmatch(
-            r"(?:(?:请|请你|帮我)?(?:记住|记一下|记下来|请记住)[，,:： ]*|(?:please )?remember(?: that)?[ :]+)(.{3,480})",
-            s,
-            re.S | re.I,
-        )
+        explicit = memory_request(s, pid)
         if explicit:
-            body = explicit[1].strip()
-            scope = "" if body.lower().startswith(("全局", "所有项目", "以后所有", "globally:", "all projects:")) else pid
+            scope, body = explicit
             conflicts = [
                 x
                 for x in rows(
@@ -295,61 +328,19 @@ def auto(c, db):
                     files.append(f)
         if not safe(a):
             a = ""
-        important = (
-            files
-            or r["status"] != "completed"
-            or re.search(
-                "验证|评测|运行|构建|部署|安装|修复|修改|测试|交接|完成|失败|工作进度|阻塞|提交|实现|启动|评估|报错|结论|决策|benchmark|passed|failed|\\b(?:tests?|fixed|implemented|completed|blocked|deployed|build|handoff|decision)\\b",
-                a[:1300] + s[:280],
-                re.I,
-            )
-        )
-        if not important:
-            continue
-        if not a and not files and r["status"] == "completed":
-            continue
-        body = (
-            ("Request · " if english else "请求 · ")
-            + snippet(s, 130)
-            + ("\nTurn " if english else "\n本轮 ")
-            + r["status"]
-            + " · "
-            + snippet(a, 315)
-        )
-        if files:
-            body += ("\nChanges · " if english else "\n变更 · ") + ", ".join(files)[:240]
-        if not safe(body):
-            continue
-        job = record(c, pid, "当前任务", body, src, agent, origin=rid + ":job")
-        if (
-            settings(c)["organize"]
-            and job
-            and one(c, "select 1 from notes where id=? and origin=?", job, rid + ":job")
-        ):
-            prior = []
-            for old in rows(
-                c,
-                "select id,rev,source from notes where pid=? and state='有效' and kind='当前任务' and pin=0 and id<>?",
-                pid,
-                job,
-            ):
-                if (
-                    old["source"].rsplit(":ordinal:", 1)[0]
-                    != src.rsplit(":ordinal:", 1)[0]
-                ):
-                    continue
-                change(c, {**old, "state": "归档"})
-                prior.append(dict(id=old["id"], rev=old["rev"] + 1))
-            if prior:
-                put(c, "replaced:" + job, json.dumps(prior))
-        changed = True
+        # Keep archival and long-term candidate extraction independent.
+        lines = list(TurnProgress.sentences(a, safe))
+        body = TurnProgress.summary(lines, files, safe, english)
+        if TurnProgress.store(c, pid, rid, agent, body):
+            changed = True
         for k, rx in [
             ("验证结论", "评测结果|验证结果|测试结果|test results?|verification results?"),
             ("失败经验", "根因|失败原因|报错原因|root cause"),
             ("技术决策", "决定采用|已确定方案|确定采用|we decided|decision:"),
         ]:
-            line = next((l.strip() for l in a.splitlines() if re.search(rx, l, re.I)), None)
+            line = next((l for l in lines if re.search(rx, l, re.I) and TurnProgress.is_observation(l)), None)
             if line and safe(line):
+                changed = True
                 record(
                     c,
                     pid,
@@ -501,7 +492,7 @@ def compose(c, p, q, sid=None, rid="", agent="", handoff=False):
         tail = "\n[End of local memory]\n\n"
     tasks = 0
     for r in ranked(c, pid, q, sid=sid):
-        if r["kind"] == "当前任务" and tasks >= 2:
+        if r["kind"] == "当前任务" and (tasks >= 2 or TurnProgress.file_only(r)):
             continue
         if (
             r["kind"] == "当前任务"

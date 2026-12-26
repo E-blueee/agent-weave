@@ -1,5 +1,5 @@
 ;(()=>{
-  const {BrowserWindow,ipcMain,dialog}=require('electron');
+  const {BrowserWindow,screen,ipcMain,dialog}=require('electron');
   const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
   const channel='t3-project-chat-v1', home='https://chatgpt.com/';
   const valid=x=>typeof x==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(x);
@@ -112,7 +112,7 @@
         }
         st.stamp=before;
       }
-      const result=await webSnapshot(st,record.key);
+      const result=await snapshot(st,record.key);
       if(!authorized()||!result)return;
       if(result.busy){publish(st,'正在回复 · 结束后自动同步');return}
       if(!Array.isArray(result.messages)||!result.messages.length||
@@ -159,15 +159,41 @@
       return {};
     }finally{st.asking=false}
   }
-  const states=new WeakMap();
+  const states=new WeakMap(),net=require('node:net'),spawn=require('node:child_process').spawn;
+  function tell(st,op,fields={}){
+    if(st.view){if(op==='refresh')st.view.webContents.reload();return}
+    if(st.sock&&!st.sock.destroyed)st.sock.write(JSON.stringify({op,token:st.token,...fields})+'\n');
+  }
+  function snapshot(st,key){
+    if(st.view)return webSnapshot(st,key);
+    return new Promise(resolve=>{
+      const serial=++st.serial;
+      const done=result=>{clearTimeout(timer);st.waiter=null;resolve(result)};
+      const timer=setTimeout(()=>done(null),4500);
+      st.waiter={serial,done};
+      tell(st,'read',{key,serial});
+    });
+  }
   function close(host){
     const st=states.get(host);if(!st)return;
-    states.delete(host);disarm(st);st.cleanup?.();
-    if(st.view)disposeView(st);
+    states.delete(host);disarm(st);clearTimeout(st.deadline);clearTimeout(st.retry);
+    st.waiter?.done(null);st.cleanup?.();
+    if(st.view){disposeView(st);return}
+    tell(st,'close');st.sock?.end();
+    if(st.dock&&!st.dock.stdin.destroyed)st.dock.stdin.end();
   }
   function rect(r){
     if(!r||!['x','y','width','height'].every(k=>Number.isFinite(r[k])&&r[k]>=0&&r[k]<100000))throw Error();
     return r;
+  }
+  function bounds(st){
+    if(st.view){layoutView(st);return}
+    if(!st.dock||st.dock.stdin.destroyed||st.win.isDestroyed())return;
+    const [w,h]=st.win.getContentSize(),z=st.host.getZoomFactor();
+    const scale=screen.getDisplayMatching(st.win.getBounds()).scaleFactor||1;
+    const x=Math.min(w,st.rect.x*z), y=Math.max(38,st.rect.y*z);
+    const b=[x,y,Math.max(1,Math.min(w-x,st.rect.width*z)),Math.max(1,Math.min(h-y,st.rect.height*z))];
+    st.dock.stdin.write(JSON.stringify(b.map(n=>Math.round(n*scale)))+'\n');
   }
   function state(st,msg){
     const url=privateLink(msg.url),key=chatKey(url);
@@ -183,6 +209,7 @@
     if(!st.host.isDestroyed())st.host.send(channel+':update',{token:st.token,error:msg});
     close(st.host);
   }
+  /*PLATFORM_CHAT*/
   /*WEB_CHAT*/
   async function open(host,win,a){
     if(!valid(a.project)||!valid(a.token))throw Error();
@@ -193,12 +220,14 @@
     close(host);
     const dest=record?(chatKey(record.link)===record.key?privateLink(record.link):home+'c/'+record.key):(target||home);
     const st={host,win,project:a.project,record,importing,token:a.token,bound:record?.auto===true,generation:0,
-      rect:rect(a.rect),dest,url:'',ready:false};
+      rect:rect(a.rect),tries:0,serial:0,dest,url:'',ready:false};
     states.set(host,st);
-    const destroy=()=>close(host),resize=()=>layoutView(st);
+    const destroy=()=>close(host),resize=()=>bounds(st);
     win.on('resize',resize);win.once('closed',destroy);host.once('destroyed',destroy);host.once('did-start-loading',destroy);
     st.cleanup=()=>{win.off('resize',resize);win.off('closed',destroy);host.off('destroyed',destroy);host.off('did-start-loading',destroy)};
-    openView(st);
+    st.deadline=setTimeout(()=>errorPanel(st,'等待 Chrome 窗口超时，请检查扩展是否已启用。'),17000);
+    if(process.platform==='linux'&&process.env.TP_CHROME_DOCK==='1')chromeConnect(st);
+    else openView(st);
     return {};
   }
   ipcMain.handle(channel,async(event,a)=>{
@@ -230,8 +259,8 @@
         if(states.get(host)===st)close(host);
         return {};
       }
-      if(a.op==='resize'){st.rect=rect(a.rect);layoutView(st)}
-      else if(a.op==='refresh')st.view.webContents.reload();
+      if(a.op==='resize'){st.rect=rect(a.rect);bounds(st)}
+      else if(a.op==='refresh')tell(st,'refresh');
       else if(a.op==='sync')return await bind(st);
       return {};
     }catch(err){
