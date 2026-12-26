@@ -154,6 +154,8 @@ def smoke(src,platform):
         server=bundle.Archive(ver/'resources/server.asar') if platform=='windows' else app
         native = app.read('apps/desktop/dist-electron/main.cjs')
         assert b'APP_BASE_NAME = "AgentWeave"' in native
+        assert b'displayName: APP_BASE_NAME' in native
+        assert b'electronApp.setName(environment.displayName)' in native
         assert b'V1_PROFILE_NAMES = ["T3 Code (Alpha)", "t3code"]' in native
         assert b't3code-v2' in native and b'T3CODE_HOME' in native
         client = 'apps/server/dist/client/'
@@ -172,7 +174,8 @@ def smoke(src,platform):
             data = server.read(bundle.PREFIX + locale)
             assert b'AgentWeave' in data and b'T3 Code' not in data and b'T3 Connect' in data
         if platform == 'linux':
-            assert 'Name=AgentWeave' in (ver / 't3code.desktop').read_text()
+            entry = (ver / 't3code.desktop').read_text().splitlines()
+            assert 'Name=AgentWeave' in entry and 'Icon=t3code' in entry
             for link in ('.DirIcon', 't3code.png'):
                 assert (ver / link).read_bytes() == (icons / '512.png').read_bytes()
             for path in (ver / 'usr/share/icons/hicolor').glob('*/apps/t3code.png'):

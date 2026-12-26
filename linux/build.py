@@ -35,7 +35,8 @@ def brand_entry(app):
     entry = app / "t3code.desktop"
     if entry.is_file() and not entry.is_symlink():
         text = entry.read_text(encoding="utf8")
-        text = re.sub(r'^(Name|Comment)=T3 Code', r'\1=' + display_name, text, flags=re.M)
+        text = re.sub(r'^Name=T3 Code(?: \(Beta\))?$', 'Name=' + display_name, text, flags=re.M)
+        text = re.sub(r'^Comment=T3 Code', 'Comment=' + display_name, text, flags=re.M)
         entry.write_text(text, encoding="utf8")
     # Both .DirIcon and t3code.png reference the hicolor tree. Keep the
     # upstream icon ID and relative links, but never write through a symlink.

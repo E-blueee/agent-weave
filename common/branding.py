@@ -39,6 +39,12 @@ def localized(match):
 
 def native_labels(text):
     text = display(text).replace('T3-Code-', NAME + '-')
+    # The pinned upstream labels every regular build "Beta". Keep its stage
+    # metadata independent of the window title, app menu and About panel.
+    text = once(text, 'displayName: `${APP_BASE_NAME} (${stageLabel})`',
+                'displayName: APP_BASE_NAME')
+    text = once(text, 'electronApp.setName(`${environment.branding.baseName} ${environment.branding.stageLabel}`)',
+                'electronApp.setName(environment.displayName)')
     for term in ('directorio de', 'home', 'katalog domowy', 'katalogu domowego',
                  'katalogiem domowym', 'каталог', 'каталогом'):
         text = text.replace(term + ' T3', term + ' ' + NAME)
