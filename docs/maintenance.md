@@ -12,10 +12,10 @@ Develop on `dev`. Put reusable logic in `common/shared`, interface changes in `c
 python -B tools/version.py check --base origin/main
 python -B tools/version.py suggest
 python -B tools/version.py suggest --target android
-python -B tools/version.py set 0.3.0 --target all
+python -B tools/version.py set 0.3.1 --target all
 ```
 
-The last command previews the planned first unified stable version. Moving Android from `2.5.0-p14` requires build 15 or higher. The tag keeps the `-p15` suffix for older clients. Choose `--target desktop` or `--target android` for independent fixes. Only add `--approve` to write local files. The `sync` command also previews by default and only repairs the desktop mirror. Review the diff and update both READMEs and the change log.
+The last command previews the next patch version. Moving Android from `2.5.0-p14` requires build 15 or higher. The tag keeps the `-p15` suffix for older clients. Choose `--target desktop` or `--target android` for independent fixes. Only add `--approve` to write local files. The `sync` command also previews by default and only repairs the desktop mirror. Review the diff and update both READMEs and the change log.
 
 1. Use Node.js 24. Install jsdom@30.1.0 and typescript@6.0.3 outside the checkout and point `JSDOM` and `TS` at the package directories. Run `python -B tests/desktop.py --download` or replace `--download` with `--source PATH` for an unmodified upstream extraction.
 2. Push to `dev`. Check versions, both builds, rollback and shared code parity in [Actions](https://github.com/E-blueee/agent-weave/actions/workflows/desktop.yml). Verify desktop interactions separately. Review privacy, licensing and changes before fast-forwarding `main` to a verified stable commit.

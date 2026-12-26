@@ -22,6 +22,11 @@
   "devices": [
     "common/shared/machines.js"
   ],
+  "thread-order": [
+    "common/shared/folder-order.js",
+    "common/shared/thread-order.js",
+    "mobile/android/FolderThreadOrder.ts"
+  ],
   "archive": [
     "common/shared/archive.js"
   ],

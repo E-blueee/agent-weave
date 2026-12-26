@@ -98,3 +98,134 @@ assert.equal(gradle.match(/^\s*versionName "([^"]+)"/m)?.[1],spec.version);
 assert.ok(read("../app.config.ts").includes('version: "'+spec.version+'"'));
 assert.match(read("../android/app/src/main/assets/agent-weave-source.txt").trim(),/^(development|[a-f0-9]{40})$/);
 console.log("PASS Android and Expo versions match the shared manifest, source marker staged");
+
+// Run the actual project-view handler and upstream move action against paired
+// in-memory hosts. Updating the shell is the only way a fresh view sees a move.
+async function testFolderOrder() {
+  mocks["@t3tools/shared/pinOrderKey"] = load("../../../packages/shared/src/pinOrderKey.ts");
+  mocks["./awFolderOrder"] = load("features/threads/awFolderOrder.js");
+  mocks["../../lib/useStableCallback"] = { useStableCallback: f => f };
+  const folder = mocks["../threads/FolderThreadOrder"] = load("features/threads/FolderThreadOrder.ts");
+  mocks["./threadSort.ts"] = load("../../../packages/client-runtime/src/state/threadSort.ts");
+  mocks["./threadSettled.ts"] = { effectiveSnoozed: () => false };
+  const order = mocks["../threads/threadOrder"] = load("../../../packages/client-runtime/src/state/threadOrder.ts");
+  const id = t => t.environmentId + ":" + t.id;
+  const thread = (id, environmentId = "linux", projectId = "p") =>
+    ({ id, environmentId, projectId, createdAt: "2026-01-01", archivedAt: null });
+  const folders = { groups: [
+    { memberProjectRefs: [{ environmentId: "linux", projectId: "p" }, { environmentId: "win", projectId: "w" }] },
+    { memberProjectRefs: [{ environmentId: "linux", projectId: "other" }] },
+  ] };
+  const rows = [..."abcdefg"].map(k => thread(k));
+  rows.splice(1, 0, thread("a", "win", "w"));
+  const outsider = thread("z", "linux", "other");
+  const writes = [], alerts = [];
+  let pending = null, fail = false, denied = null;
+  const state = new Map([
+    ["configs", new Map([["linux", {}], ["win", {}]])],
+    ["connected", ["linux", "win"]], ["threads", [outsider, ...rows]],
+  ]);
+  Object.assign(mocks, {
+    "gt-react-native": { msg: x => x }, "../../i18n/messages": { m: x => x },
+    "../../lib/scopedEntities": { scopedThreadKey: (env, key) => env + ":" + key },
+    "../../state/session": { readEnvironmentScope: env => env !== denied },
+    "../../state/use-atom-command": { useAtomCommand: action => action },
+    "../../state/atom-registry": { appAtomRegistry: state },
+    "../../state/presentation": { connectedEnvironmentIdsAtom: "connected" },
+    "../../state/server": { environmentServerConfigsAtom: "configs" },
+    "../../state/threads": {
+      steadyNavigationThreadShellsAtom: "threads",
+      threadEnvironment: { reorderActive: async ({ environmentId, input }) => {
+        if (fail) return { _tag: "Failure", cause: "offline" };
+        const target = environmentId + ":" + input.threadId;
+        assert.equal(pending.assignments.get(target), input.orderKey);
+        writes.push(target);
+        state.set("threads", state.get("threads").map(t =>
+          id(t) === target ? { ...t, activeOrderKey: input.orderKey } : t));
+        return { _tag: "Success" };
+      } },
+    },
+    "../../state/thread-order": {
+      threadDropBusyAtom: "busy", getPendingThreadOrder: () => pending,
+      beginPendingThreadOrder(value) {
+        pending = value;
+        return {
+          isPending: () => !!order.reconcilePendingThreadOrder(pending, state.get("threads")),
+          complete() { pending = null; },
+          cancel() { pending = null; },
+        };
+      },
+    },
+    "../threads/threadListV2": { getThreadListV2OrderedSection: ({ threads }) => [...threads].reverse() },
+    "../../components/ui/Dialog": { alert: (...args) => alerts.push(args) },
+    "expo-haptics": { impactAsync() {}, ImpactFeedbackStyle: {} },
+    "@t3tools/client-runtime/state/thread-undo": { invalidate() {} },
+    "effect/Cause": { squash: x => x },
+  });
+  const { moveThread } = load("features/home/useThreadListActions.ts").useThreadListActions();
+  const view = (host = null) => {
+    const visible = state.get("threads").filter(t => !host || t.environmentId === host);
+    const {positions} = folder.orderFolders(folders, visible, pending);
+    return { move: folder.useFolderMove(positions, moveThread, !!host), positions,
+      order: positions.get("linux:a").rows.map(id) };
+  };
+  const start = view();
+  assert.equal(start.positions.get("linux:a").canMoveUp, false);
+  assert.equal(start.positions.get("linux:g").canMoveDown, false);
+  assert.equal(await start.move(rows[0], "up"), false);
+  denied = "win";
+  assert.equal(await start.move(rows[0], "down"), false);
+  denied = null;
+  state.set("connected", ["linux"]);
+  assert.equal(await start.move(rows[0], "down"), false);
+  assert.equal(writes.length, 0);
+  state.set("connected", ["linux", "win"]);
+  assert.equal(await start.move(rows[0], "down"), true);
+  assert.deepEqual(view().order, ["win:a", "linux:a", ...rows.slice(2).map(id)]);
+  assert.equal(writes.length, rows.length); // Includes the two folded rows.
+  assert.equal(writes.includes("linux:z"), false);
+  assert.equal(await start.move(rows[0], "down"), false); // stale menu
+  assert.equal(await view().move(rows[0], "up"), true);
+  assert.equal(writes.length, rows.length + 1);
+  assert.deepEqual(view().order, rows.map(id));
+  assert.equal(await view("linux").move(rows[0], "down"), true);
+  assert.deepEqual(view().order, ["linux:b", "win:a", "linux:a", ...rows.slice(3).map(id)]);
+  fail = true;
+  assert.equal(await view().move(rows[0], "up"), false);
+  assert.equal(pending, null);
+  assert.equal(state.get("busy"), false);
+  assert.equal(alerts.length, 3);
+  for (const file of ["home/HomeScreen.tsx", "threads/ThreadNavigationSidebar.tsx"]) {
+    assert.match(read("features/" + file), /onMoveThread=\{item.item.variant === "folder" \? moveInFolder :/);
+  }
+  // A long folder must be sorted before its initial six-row cut. Exercise
+  // the overlay's move buttons as well as the underlying native fold.
+  mocks["./threadInbox.ts"] = mocks["@t3tools/client-runtime/state/thread-inbox"] = { createInboxReturnTracker: () => ({}) };
+  mocks["./threadStatus.ts"] = mocks["@t3tools/client-runtime/state/thread-status"] = { resolveThreadListRowStatus: () => "working" };
+  mocks["./FolderThreadOrder"] = folder;
+  mocks["./threadOrder"] = order;
+  mocks["@t3tools/shared/paletteSearch"] = { foldSearchQuery: q => q };
+  mocks["@t3tools/client-runtime/state/thread-list"] = {
+    ...load("../../../packages/client-runtime/src/state/threadListV2.ts"),
+    createMemoizedSettledThreadSorter: () => undefined,
+    partitionThreadList: ({ threads }) => ({ activeThreads: threads, pinnedThreads: [] }),
+    deriveThreadListShelves: () => ({
+      visibleWorkingThreads: [], visibleSnoozedThreads: [], renderedSettledThreads: [],
+    }),
+  };
+  const mobile = load("features/threads/threadListV2.ts");
+  const layout = mobile.buildThreadListV2Items({
+    threads: [...state.get("threads")].reverse(), searchQuery: "",
+    projectFolders: { ...folders, collapsedKeys: new Set(), showAllKeys: new Set() },
+  });
+  const items = mobile.buildThreadListV2ListItems({
+    ...layout, activeReorderEnvironmentIds: new Set(["linux"]), pendingTasks: [], workingShelfEnabled: true,
+  }).filter(item => item.type === "v2-thread");
+  assert.deepEqual(items.map(item => id(item.item.thread)), [...view().order.slice(0, 6), "linux:z"]);
+  assert.equal(items[0].reorderSupported, true);
+  assert.equal(items[1].reorderSupported, false);
+  assert.deepEqual(items.map(item => item.canMoveUp), [false, true, true, true, true, true, false]);
+  assert.deepEqual(items.map(item => item.canMoveDown), [true, true, true, true, true, true, false]);
+  console.log("PASS paired Android folder order, hidden rows, device filters, stale views, permissions and failed RPC");
+}
+testFolderOrder().catch(error => { console.error(error); process.exitCode = 1; });

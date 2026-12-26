@@ -44,6 +44,13 @@ def workspace(read):
     edit('[30]=D,t[31]=O);let k;t[32]!==c||t[33]!==T||t[', 24, 0, '61]!==e.machines||t[62]!==i||t[')
     edit('ction(e){let t=(0,$.c)(61),n=J(),r=Il(),{group:', 24, 1, '3')
     edit('dren:[d,bn,nn,r?gr:null,Cn,Tn,r||!vr(`terminal', 24, 0, 'e.mtDevice,')
+    # Use the same fractional order keys and permission-checked command as
+    # the native active list. B is WI().reorderActiveThread, Xe the live hosts.
+    # Tte is pinOrderKeyBetween, imported by the native client.
+    for anchor in ('vy as Tte,', 'reorderActiveThread:B,', 'connectedEnvironmentIds:Xe,optimisticDrop:Ve',
+                   'function EG(e,t=!1){return e.every(', 'B:z)(yi(n.environmentId,n.id),t.orderKey)'):
+        if text.count(anchor) != 1:
+            raise ValueError("Unsupported active thread command: " + anchor)
     # Sort before the six-row fold, so navigation and the visible rows agree.
     folders = 'ne=d===null?null:Ste(d,P,f).map(e=>'
     edit(folders, 0, len(folders),
@@ -51,8 +58,9 @@ def workspace(read):
     edit('return{group:e.group,collapsed:t,threads:o?e.threads:', len('return{'), 0, 'awAllThreads:e.threads,')
     sensor = 'let ia=h_(qp(mR,ra)),aa='
     edit(sensor, 0, len(sensor),
-         'let awSensor=awThreadOrder.useSensor(ra,Qn,lt,vt),ia=h_(qp(mR,awSensor)),aa=')
-    edit('function nG(e){let t=(0,$.c)(22),', 0, 0, '\n' + module('thread-order.js') + '\n')
+         'let awSensor=awThreadOrder.useSensor(ra,Qn,lt,vt,B,Xe,!!mtFilter.id),ia=h_(qp(mR,awSensor)),aa=')
+    edit('function nG(e){let t=(0,$.c)(22),', 0, 0,
+         '\n' + module('folder-order.js') + '\n' + module('thread-order.js') + '\n')
     text += "\n" + module("archive.js") + style("machines.css") + style("picker.css")
     output[name] = text.encode('utf-8')
 

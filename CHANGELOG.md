@@ -1,5 +1,12 @@
 # Changes
 
+## 0.3.0
+
+- 在 Windows 和 Linux 的项目侧栏拖动对话，或在 Android 的项目视图长按对话选择上移或下移。已配对的设备通过对话所属电脑同步顺序，重新连接后也能看到。旧桌面端已有的手动排序会在该组尚未设置共享顺序时导入。
+- 桌面更新可选择正式版或开发版，保留上一个构建供回退。用户数据备份按块去重。Android 构建号为 15，支持从 p14 覆盖安装。
+- Drag a conversation within its project on Windows or Linux, or long-press it on Android to move it up or down. Paired devices read the order from the host, including after reconnecting. Existing desktop preferences seed folders that have no shared order.
+- Switch desktop update channels and keep the previous build for rollback. Backups deduplicate unchanged blocks. Android build 15 upgrades p14 in place.
+
 ## 0.3.0-dev.1
 
 - 桌面端从同一公开仓库获取更新。开发版跟随 dev，正式版跟随 main。两个平台各自保留上一构建。

@@ -2,70 +2,117 @@
 // skips list reordering. Keep its sensor, activation threshold and cancellation.
 const awThreadOrder = (() => {
   const prefix = "agent-weave.sidebar-thread-order.v1:";
-  const orders = new Map();
+  const legacy = new Map();
+  const attempted = new Set();
+  const pending = new Map();
   const listeners = new Set();
   let version = 0;
   function changed() {
     version++;
     for (const notify of listeners) notify();
   }
-  window.addEventListener("storage", ({ key }) => {
-    if (key === null) orders.clear();
-    else if (key.startsWith(prefix)) orders.delete(key.slice(prefix.length));
-    else return;
-    changed();
-  });
   function subscribe(notify) {
     listeners.add(notify);
     return () => listeners.delete(notify);
   }
-  function read(project) {
-    if (!orders.has(project)) {
+  function previous(project) {
+    if (!legacy.has(project)) {
       let ids = [];
       try {
         const saved = JSON.parse(window.localStorage.getItem(prefix + project));
-        if (Array.isArray(saved)) ids = [...new Set(saved.filter((id) => typeof id === "string"))];
+        if (Array.isArray(saved)) ids = saved.filter(id => typeof id === "string");
       } catch {}
-      orders.set(project, ids);
+      legacy.set(project, new Map(ids.map((id, i) => [id, i])));
     }
-    return orders.get(project);
+    return legacy.get(project);
   }
   function useOrdered(groups) {
     Q.useSyncExternalStore(subscribe, () => version);
     if (groups === null) return null;
-    return groups.map((item) => {
-      const ids = read(item.group.projectKey);
-      if (!ids.length) return item;
-      // QW includes the environment, even for projects grouped across machines.
-      const rank = new Map(ids.map((id, i) => [id, i]));
-      const index = (thread) => rank.get(QW(thread)) ?? -1;
-      // Stable sort keeps new threads first in their native order.
+    return groups.map(item => {
+      const project = item.group.projectKey;
+      const rank = pending.get(project) ??
+        (item.threads.some(t => t.activeOrderKey) ? null : previous(project));
+      if (!rank?.size) return { ...item, threads: awFolderOrder.sort(item.threads) };
+      const index = thread => rank.get(QW(thread)) ?? -1;
       return { ...item, threads: [...item.threads].sort((a, b) => index(a) - index(b)) };
     });
   }
-  function move(folder, source, target) {
-    const project = folder.group.projectKey;
-    const keys = folder.awAllThreads.map(QW);
-    const from = keys.indexOf(source);
-    const to = keys.indexOf(target);
-    if (from < 0 || to < 0 || from === to) return;
-    keys.splice(from, 1);
-    keys.splice(to, 0, source);
-    // Leave slots belonging to pinned or filtered-out threads alone.
-    const visible = new Set(keys);
-    let i = 0;
-    const next = read(project).map((id) => (visible.has(id) ? keys[i++] : id));
-    next.push(...keys.slice(i));
-    orders.set(project, next);
-    try {
-      window.localStorage.setItem(prefix + project, JSON.stringify(next));
-    } catch {
-      console.warn("Agent Weave: thread order could only be saved for this window");
+
+  function notice(zh, en) {
+    G.add(z_({ type: "error", title: awLanguage.pick(zh, en) }));
+  }
+  async function save(project, threads, moved, sync) {
+    if (pending.has(project)) {
+      notice("正在同步本项目的排序，请稍后再拖动", "Wait for this project to finish reordering.");
+      return;
     }
+    const writes = awFolderOrder.plan(threads, moved, Tte, sync.filtered);
+    if (!writes.length) return;
+    const rows = writes.map(w => w.thread);
+    if (!rows.every(t => sync.connected.includes(t.environmentId)) || !EG(rows)) {
+      if (moved) notice("无法同步排序，请检查设备连接和对话操作权限", "Check the connection and thread permissions.");
+      return;
+    }
+    attempted.add(project);
+    pending.set(project, new Map(threads.map((t, i) => [QW(t), i])));
     changed();
+    try {
+      for (const { thread, orderKey } of writes) {
+        // Refuse to overwrite a concurrent move or a changed thread during
+        // a multi-row initialization. No pin, settle or chat commands here.
+        const ref = yi(thread.environmentId, thread.id);
+        const current = I1(ref);
+        if (!current || current.projectId !== thread.projectId ||
+            current.activeOrderKey !== thread.activeOrderKey || current.pinnedAt != null ||
+            current.archivedAt != null || current.settledOverride === "settled") {
+          throw new Error("Thread changed");
+        }
+        const result = await sync.reorder(ref, orderKey);
+        if (result._tag !== "Success") throw new Error("Reorder rejected");
+      }
+      // Retire just this device's old fallback after the host acknowledges.
+      // Never use localStorage as a second source of live ordering.
+      const old = previous(project);
+      if (old.size) {
+        for (const t of threads) old.delete(QW(t));
+        try {
+          if (old.size) window.localStorage.setItem(prefix + project, JSON.stringify([...old.keys()]));
+          else window.localStorage.removeItem(prefix + project);
+        } catch {}
+      }
+    } catch {
+      notice("排序未完全同步，请检查连接后重新拖动", "Order not fully synced. Reconnect and try again.");
+    } finally {
+      pending.delete(project);
+      changed();
+    }
+  }
+  function migrate(groups, sync) {
+    for (const folder of groups ?? []) {
+      const project = folder.group.projectKey;
+      const rows = folder.awAllThreads;
+      if (attempted.has(project) || rows.some(t => t.activeOrderKey)) continue;
+      const saved = previous(project);
+      // Only import known rows, never new chats. Host order always wins.
+      if (saved.size < 2) continue;
+      const known = rows.filter(t => saved.has(QW(t)));
+      // An environment filter or a peer still loading can hide interleaved
+      // rows. Never freeze a partial view as the first shared order.
+      if (known.length === saved.size) void save(project, known, null, sync);
+    }
+  }
+  function move(folder, source, target, sync) {
+    const rows = [...folder.awAllThreads];
+    const from = rows.findIndex(t => QW(t) === source);
+    const to = rows.findIndex(t => QW(t) === target);
+    if (from < 0 || to < 0 || from === to) return;
+    const [moved] = rows.splice(from, 1);
+    rows.splice(to, 0, moved);
+    void save(folder.group.projectKey, rows, moved, sync);
   }
 
-  function sensor(native, folders, list, active) {
+  function sensor(native, folders, list, active, sync) {
     let preview;
     let frame;
     function clear() {
@@ -109,7 +156,7 @@ const awThreadOrder = (() => {
         }
       }
       if (drop) {
-        if (target !== origin) move(folder, key, rows[target].dataset.sidebarRow);
+        if (target !== origin) move(folder, key, rows[target].dataset.sidebarRow, sync.current);
         return true;
       }
       if (preview?.row !== rows[origin]) {
@@ -161,11 +208,16 @@ const awThreadOrder = (() => {
       },
     };
   }
-  function useSensor(native, groups, list, active) {
+  function useSensor(native, groups, list, active, reorder, connected, filtered) {
     // Keep the sensor stable across live thread updates during a gesture.
     const folders = Q.useRef(groups);
-    Q.useLayoutEffect(() => { folders.current = groups; }, [groups]);
-    return Q.useMemo(() => sensor(native, folders, list, active), [native, folders, list, active]);
+    const sync = Q.useRef({ reorder, connected, filtered });
+    Q.useLayoutEffect(() => {
+      folders.current = groups;
+      sync.current = { reorder, connected, filtered };
+    }, [groups, reorder, connected, filtered]);
+    Q.useEffect(() => { migrate(groups, sync.current); }, [groups, connected]);
+    return Q.useMemo(() => sensor(native, folders, list, active, sync), [native, folders, list, active, sync]);
   }
   return { useOrdered, useSensor };
 })();

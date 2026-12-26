@@ -19,7 +19,7 @@ Updates follow the Android build number. For example, p14 can discover a stable 
 
 **Source history** · The p11, p12 and p14 APKs shipped before their source was integrated here. Their original release tags point to older source snapshots. This directory contains the p14 implementation and updated build tools. Subsequent releases must identify the public source commit in the signed APK.
 
-**历史标签** · p11、p12、p14 安装包早于本次源码整合发布，旧标签的源代码快照仍是旧版。这里保留 p14 功能及更新后的构建工具。后续发布会在签名包中记录公开源码提交。
+**历史标签** · p11、p12、p14 安装包早于本次源码整合发布，旧标签的源代码快照仍是旧版。从 p15 开始，签名包记录对应的公开源码提交。
 
 ## 手机端 Agent 剩余额度
 
@@ -46,6 +46,9 @@ python3 -B mobile/shared/apply.py /path/to/disposable-t3-source
 按现有 Android 预览版流程构建，使用同一预览版密钥签名。用隔离的桌面实例验证配对设备的诊断权限、筛选、金额、刷新、不可用状态。不要连接生产数据库执行测试。
 
 ## Android 聊天首页
+
+- 从 0.3.0（p15）起，在「按项目查看」中长按对话，选择上移或下移。首页和侧栏都使用对话所属电脑保存的排序。已配对的 Windows、Linux 端升级到 0.3.0 即可同步。移动前请保持连接并确认有对话操作权限。
+- In 0.3.0 (build 15), long-press an active conversation in a project to move it up or down. Both the home page and the drawer use the same order as paired desktops on 0.3.0.
 
 2.5.0-p5 默认按项目显示。列表切换移至聊天首页右上角的漏斗菜单，选择「切换到列表」或「按项目查看」。该菜单和「设置 → 实验功能 → 简洁侧边栏（按项目分组）」共用本机偏好，升级保留先前明确选择的视图。
 

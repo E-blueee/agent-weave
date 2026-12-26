@@ -204,6 +204,8 @@ s=insert(s,"        {props.dot ? (", """        {deviceLabel ? (
 """)
 s=insert(s,"  readonly item: ThreadListV2ProjectFolderListItem | ThreadListV2ProjectFolderMoreListItem;", "  readonly devices?: readonly Device[] | undefined;\n")
 edits[p]=insert(s,"      collapsed={input.item.collapsed}", "      devices={input.devices}\n")
+from folder_order import apply_folder_order
+apply_folder_order(edit, edits)
 # The chat header uses a separate wordmark and the onboarding screen uses
 # Metro assets. Keep internal deep links, app id and relay names unchanged.
 brand=app/'src/components/weave-logo.png'

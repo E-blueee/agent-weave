@@ -13,7 +13,7 @@ Open a project PDF in a conversation, choose **提出修改要求**, drag within
 
 ![T3 workspace with the project sidebar, conversation and Markdown comments](docs/images/en/ui.png)
 
-**0.3.0-dev.1** · Unofficial experimental patch for [T3 Code 0.1.15](https://github.com/pingdotgg/t3code) · Linux x64 / Windows x64 · [MIT](LICENSE)
+**0.3.0** · Unofficial experimental patch for [T3 Code 0.1.15](https://github.com/pingdotgg/t3code) · Linux x64 / Windows x64 · [MIT](LICENSE)
 
 Use `main` for stable desktop builds (the default clone) or `git clone --branch dev https://github.com/E-blueee/agent-weave.git` for development builds. Both desktop platforms share [one manifest](versions.json).
 
@@ -277,6 +277,8 @@ Inspect a warning before deciding whether training stopped. A missing PID alone 
 **Reorder the sidebar**
 
 Enable manual project sorting. Drag a project header to the insertion line. Compact rows leave more room for thread titles.
+
+Drag a conversation inside its project. On Android, group by project and long-press a conversation to move it up or down. Paired clients on 0.3.0 share the order through the host computer. Moving a conversation requires an active connection and permission to operate on it. New chats appear above arranged conversations. Pinned and settled chats stay in their own sections.
 
 ![Reorder the sidebar](docs/images/en/sorting.png)
 

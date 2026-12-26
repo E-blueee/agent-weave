@@ -12,10 +12,10 @@
 python -B tools/version.py check --base origin/main
 python -B tools/version.py suggest
 python -B tools/version.py suggest --target android
-python -B tools/version.py set 0.3.0 --target all
+python -B tools/version.py set 0.3.1 --target all
 ```
 
-最后一条只预览。首次统一正式版计划为 `0.3.0`，Android 从 `2.5.0-p14` 过渡时构建号至少为 15，旧手机仍能识别标签里的 `-p15`。单独修复可选 `--target desktop` 或 `--target android`。确认后给 `set` 加 `--approve` 才写文件。`sync` 同样默认预览，仅用于从版本表修复兼容副本。复核差异并更新两份 README 和变更记录。
+最后一条只预览。首次统一正式版为 `0.3.0`，Android 从 `2.5.0-p14` 过渡时构建号至少为 15，旧手机仍能识别标签里的 `-p15`。单独修复可选 `--target desktop` 或 `--target android`。确认后给 `set` 加 `--approve` 才写文件。`sync` 同样默认预览，仅用于从版本表修复兼容副本。复核差异并更新两份 README 和变更记录。
 
 1. 使用 Node.js 24，将 jsdom@30.1.0 与 typescript@6.0.3 装到仓库外。将 `JSDOM`、`TS` 分别指向两个包的目录。执行 `python -B tests/desktop.py --download`，也可将 `--download` 换为 `--source PATH` 复用未修改的上游解包目录。
 2. 推送到 `dev`，在 [Actions](https://github.com/E-blueee/agent-weave/actions/workflows/desktop.yml) 核对版本、两端构建、回滚和共享代码比对。另行验证真实桌面交互。审查变更、隐私和许可后，才能将正式版提交快进到 `main`。

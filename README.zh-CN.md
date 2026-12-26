@@ -13,7 +13,7 @@
 
 ![T3 工作区中的项目侧栏、对话和 Markdown 批注](docs/images/zh-CN/ui.png)
 
-**0.3.0-dev.1** · [T3 Code 0.1.15](https://github.com/pingdotgg/t3code) 非官方实验性补丁 · Linux x64 / Windows x64 · [MIT 许可](LICENSE)
+**0.3.0** · [T3 Code 0.1.15](https://github.com/pingdotgg/t3code) 非官方实验性补丁 · Linux x64 / Windows x64 · [MIT 许可](LICENSE)
 
 桌面正式版使用 `main`，开发版使用 `dev`。安装时默认获取正式版。要试用开发版，首次克隆时使用 `git clone --branch dev https://github.com/E-blueee/agent-weave.git`。两个平台共用[版本表](versions.json)。
 
@@ -277,6 +277,8 @@ Python 3.8+、支持 FTS5 和 JSON1 的 SQLite、Node.js 24、Git、curl
 **侧栏排序与紧凑布局**
 
 启用手动排序，拖动项目标题到插入线。紧凑布局让侧栏容纳更多对话。
+
+在项目内拖动对话也能调整顺序。手机端在「按项目查看」中长按对话，选择上移或下移。更新到 0.3.0 的配对设备通过对话所属电脑同步顺序。需要连接该电脑并具备操作权限。新对话排在手动排序的对话之前，置顶和已完成的对话仍在各自的分区。
 
 ![侧栏排序与紧凑布局](docs/images/zh-CN/sorting.png)
 
