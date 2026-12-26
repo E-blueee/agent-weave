@@ -5,7 +5,7 @@
 ## 安装与更新
 
 - ARM64 Android，应用名 `AgentWeave`，包名 `com.t3tools.t3code.preview`。在 GitHub Releases 选择最新正式版的 `agent_weave-…-arm64.apk`。升级时直接覆盖安装以保留配对，签名不同的包不能覆盖。
-- 从 p15 升级到 p16 后，显示版本仍为 `0.3.0`。应用名变为 `AgentWeave`，桌面、快捷方式、开屏和应用内均使用蜘蛛图标。无需卸载旧版。
+- 从 p16 直接升级到 `0.3.1-p17`，无需卸载旧版。启动时不再显示蜘蛛图标和淡出动画，桌面、快捷方式和应用内仍保留蜘蛛图标。
 - p11 起进入「设置 → 关于 → 手机端更新 → 检查更新」。手机直接读取 GitHub 的最近 100 个 Release，选择构建号最高的正式 Android 包。无需登录 GitHub 或连接电脑。p10 及以前只会询问配对电脑，请先从 GitHub 手动覆盖升级一次。
 - 后续即使显示版本从 `2.5.0-p14` 变为 `0.3.0`，仍按构建号递增升级。例如更新页显示 `0.3.0-p15`，安装后「关于」显示 `0.3.0`。预发布版需手动安装。
 - 下载支持断点续传，校验大小、SHA-256、包名、版本递增及签名。首次安装可能需要允许当前应用安装 APK，返回后点「安装更新」，由系统请求确认。
@@ -16,7 +16,7 @@
 
 Install the latest signed ARM64 APK from GitHub Releases over the existing app to keep your pairings. On p11 and later use **Settings → About → Android updates → Check for updates**. For p10 and earlier, upgrade manually once. Updates require access to GitHub but no account or paired desktop. Access to desktop resources still requires pairing. The optional Star prompt appears only on the signed-in Settings page.
 
-Upgrading from p15 to p16 keeps the display version at `0.3.0` and brings the AgentWeave name and spider icon to Android. Updates follow the Android build number. For example, p14 can discover a stable build labeled `0.3.0-p15` and show `0.3.0` in About after installation. Prereleases require manual installation.
+Install `0.3.1-p17` over p16. The spider icon stays in the launcher, shortcuts and app. The startup logo and fade are gone. Updates follow the Android build number. For example, p14 can discover a stable build labeled `0.3.0-p15` and show `0.3.0` in About after installation. Prereleases require manual installation.
 
 **Source history** · The p11, p12 and p14 APKs shipped before their source was integrated here. Their original release tags point to older source snapshots. This directory contains the p14 implementation and updated build tools. Subsequent releases must identify the public source commit in the signed APK.
 

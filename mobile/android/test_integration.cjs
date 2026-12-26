@@ -111,15 +111,42 @@ for (const name of ["ic_launcher","ic_launcher_round","shortcut_icon","shortcut_
   assert.match(adaptive,/@drawable\/weave_logo" android:inset="16\.66%"/);
   assert.match(read(res+"mipmap-anydpi/"+name+".xml"),/android:src="@drawable\/weave_logo"/);
 }
-assert.match(read(res+"drawable/splashscreen_logo.xml"),/@drawable\/weave_splash/);
+assert.match(read(res+"drawable/splashscreen_logo.xml"),/@android:color\/transparent/);
+assert.doesNotMatch(read(res+"drawable/splashscreen_logo.xml"),/@drawable\//);
+assert.ok(!fs.existsSync(path.join(src,res+"drawable-nodpi/weave_splash.png")));
 for (const [target,source] of [
   [res+"drawable-nodpi/weave_logo.png","512.png"],
-  [res+"drawable-nodpi/weave_splash.png","splash.png"],
   ["components/weave-logo.png","512.png"],
 ]) {
   assert.ok(fs.readFileSync(path.join(src,target)).equals(fs.readFileSync(path.join(__dirname,"../../common/icons",source))),target);
 }
-console.log("PASS AgentWeave label, adaptive and legacy icons, shortcuts, in-app mark and splash");
+console.log("PASS AgentWeave label, adaptive and legacy icons, shortcuts and in-app mark");
+
+// Run the installed coordinator with a slow shell cache and home rows still pending.
+{
+  const app=read("App.tsx");
+  const options=app.match(/if \(Platform\.OS === "android"\) \{\s+SplashScreen\.setOptions\([\s\S]*?\n\}(?=\nvoid SplashScreen\.preventAutoHideAsync)/);
+  const coordinator=app.match(/function SplashScreenCoordinator\(\) \{[\s\S]*?\n\}/);
+  assert.ok(options && coordinator);
+  const {splashCanHide}=load("features/home/home-launch-splash.ts");
+  function start(OS,isReady) {
+    const events=[];
+    const bindings={
+      Platform:{OS},SplashScreen:{setOptions:o=>events.push(o),hide:()=>events.push("hide")},
+      useAppearancePreferences:()=>({isReady}),useAtomValue:()=>false,shellCachesReadAtom:{},
+      useLaunchSplashHomeRowsPending:()=>true,launchSplashHomeRowsPending:()=>true,
+      useState:x=>[x,()=>{}],useRef:current=>({current}),useEffect:fn=>fn(),
+      SPLASH_WAIT_MS:1500,setTimeout:()=>events.push("timer"),splashCanHide,
+      settleLaunchSplashHomeRows:()=>events.push("settled"),
+    };
+    new Function(...Object.keys(bindings),options[0]+"\n"+coordinator[0]+"\nSplashScreenCoordinator();")(...Object.values(bindings));
+    return events;
+  }
+  assert.deepEqual(start("android",false),[{duration:0,fade:false}]);
+  assert.deepEqual(start("android",true),[{duration:0,fade:false},"settled","hide"]);
+  assert.deepEqual(start("ios",true),["timer"]);
+}
+console.log("PASS transparent Android launch, no fade or list wait, themed first frame and unchanged iOS timing");
 
 // Run the actual project-view handler and upstream move action against paired
 // in-memory hosts. Updating the shell is the only way a fresh view sees a move.

@@ -17,7 +17,7 @@
 
 桌面正式版使用 `main`，开发版使用 `dev`。安装时默认获取正式版。要试用开发版，首次克隆时使用 `git clone --branch dev https://github.com/E-blueee/agent-weave.git`。两个平台共用[版本表](versions.json)。
 
-**Android** 用户可从 [GitHub Releases](https://github.com/E-blueee/agent-weave/releases) 下载签名 APK。Android 0.3.0 p16 启用 AgentWeave 名称和蜘蛛图标。p11 起可直接在手机端检查更新，旧版请先手动覆盖安装一次。详见[手机端指南](mobile/README.md)。
+**Android** 用户可从 [GitHub Releases](https://github.com/E-blueee/agent-weave/releases) 下载签名 APK。Android 0.3.1 p17 已取消开屏动画。p11 起可直接在手机端检查更新，旧版请先手动覆盖安装一次。详见[手机端指南](mobile/README.md)。
 
 ## 换个智能体，接着做上次的检查
 

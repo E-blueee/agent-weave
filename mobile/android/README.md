@@ -2,7 +2,7 @@
 
 [Install and update / 手机端安装和更新](../README.md)
 
-The Android display name is `AgentWeave`. Use `common/icons/512.png` for the launcher, shortcuts and in-app mark, and `common/icons/splash.png` for the splash screen. Keep the package ID, signing key and `agent_weave-` APK filename prefix for upgrades.
+The Android display name is `AgentWeave`. Use `common/icons/512.png` for the launcher, shortcuts and in-app mark. Keep the transparent launch drawable and zero-duration transition. Show the first themed frame without waiting for cached rows. Keep the package ID, signing key and `agent_weave-` APK filename prefix for upgrades.
 
 1. Use a disposable T3 Code v0.1.15 source tree. Install the upstream dependencies, use the preview variant (`com.t3tools.t3code.preview`) and turn off Expo OTA updates. In `apps/mobile` run Android prebuild. Remove `signingConfig signingConfigs.debug` only from the generated release block, replacing it with `// Offline signing after assembly`.
 2. Use a verified Linux T3 Code 0.1.15 installation for the offline PowerPoint viewer. Set `AW_ANDROID_UPSTREAM` to the extracted directory containing `resources/app.asar`. Defaults are `~/.local/opt/agent-weave/upstream-0.1.15`, then `~/.agent-weave-desktop/upstream-0.1.15`.
@@ -26,7 +26,7 @@ The update feed keeps the `-pN` suffix for p11–p14. For example, version `0.3.
 
 ## 安卓构建与发布
 
-Android 显示名为 `AgentWeave`。桌面图标、快捷方式和应用内标志共用 `common/icons/512.png` 近景图，开屏使用 `common/icons/splash.png` 远景图。为兼容旧版覆盖升级，保留原包名、签名和 APK 文件名前缀 `agent_weave-`。
+Android 显示名为 `AgentWeave`。桌面图标、快捷方式和应用内标志共用 `common/icons/512.png` 近景图，启动时保留透明占位图，淡出时间为零。主题就绪即显示界面，列表缓存随后加载。为兼容旧版覆盖升级，保留原包名、签名和 APK 文件名前缀 `agent_weave-`。
 
 在一次性的 T3 Code v0.1.15 源码副本中配置预览渠道并关闭 OTA。为离线幻灯片预览准备校验过的 Linux 原版程序。调整 `versions.json` 的 `androidSource`，递增构建号，在同一干净的公开源码提交上执行以上两层补丁。构建 ARM64 APK，在仓库外用原密钥签名，验证覆盖安装、重连和更新。
 

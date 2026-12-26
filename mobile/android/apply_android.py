@@ -84,7 +84,8 @@ edits[p]=s.replace('version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.5.0"',f'version
 p,s=edit(main+'res/values/strings.xml','ddcc6432b6ebbf0723b6dec8e1c8b8265b3ff75feb744f5c85b6321636f2ac13')
 edits[p]=s.replace('>T3 Code Preview<','>AgentWeave<')
 p,s=edit(main+'res/drawable/splashscreen_logo.xml','a6cdccd1e1f2660a42a4fa72e61fbf9d58acbd809050cdda8e73d56104f96799')
-edits[p]='<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/weave_splash" android:inset="18%"/>\n'
+# Restore Expo's transparent drawable. Omitting it can bring back the launcher icon.
+edits[p]=s
 edits[edit(main+'res/values/weave_icon_colors.xml')[0]]='<resources><color name="weave_icon_background">#0D1133</color></resources>\n'
 for kind,digest in [('ic_launcher','4695650219221a8a70d9aa16e683ddfc6587c52ebb465aa43508c94bc9fd6d34'),
                     ('shortcut_icon','acd814ce04376a44cdf9680108d008442258f98447bd29748d8c3a76b89aa97d')]:
@@ -102,8 +103,7 @@ for kind,digest in [('ic_launcher','4695650219221a8a70d9aa16e683ddfc6587c52ebb46
 icons=base.parents[1]/'common/icons'
 drawables=app/main/'res/drawable-nodpi'
 icon=(icons/'512.png').read_bytes()
-images={drawables/'weave_logo.png': icon, drawables/'weave_splash.png': (icons/'splash.png').read_bytes(),
-        app/'src/components/weave-logo.png': icon}
+images={drawables/'weave_logo.png': icon, app/'src/components/weave-logo.png': icon}
 edits[edit(main+'res/drawable/weave_status.xml')[0]]=text('weave_status.xml')
 edits[edit(main+'assets/agent-weave-LICENSE.txt')[0]]=(base.parents[1]/'LICENSE').read_text()
 edits[edit(main+SOURCE_ASSET)[0]]=source_stamp()+'\n'
@@ -111,6 +111,16 @@ edits[edit(settings+"SessionKeeper.tsx")[0]]=text('SessionKeeper.tsx')
 edits[edit(settings+"StarPrompt.tsx")[0]]=text("StarPrompt.tsx")
 edits[edit(settings+"Releases.ts")[0]]=text('Releases.ts')
 p,s=edit('src/App.tsx','3d8f6059fe83bc6c41f4952295c711d23a5615c1667cc5ebed410d549241118e')
+# Android reads duration for its native fade. Keep the first themed frame guard,
+# but let the home list populate after it appears.
+s=insert(s,'void SplashScreen.preventAutoHideAsync()', '''if (Platform.OS === "android") {
+  SplashScreen.setOptions({ duration: 0, fade: false });
+}
+''')
+s=s.replace('const [waitEnded, setWaitEnded] = useState(false);',
+            'const [waitEnded, setWaitEnded] = useState(Platform.OS === "android");')
+s=insert(s,'    const timer = setTimeout(() => setWaitEnded(true), SPLASH_WAIT_MS);',
+         '    if (Platform.OS === "android") return;\n')
 s=insert(s,'import { AppState, Platform, StatusBar }','import { SessionKeeper } from "./features/settings/SessionKeeper";\nimport { NavigationBackdrop } from "./features/settings/StarPrompt";\n')
 start=s.index('                <Navigation\n')
 end=s.index('                <Dialog.Host />',start)
@@ -235,6 +245,12 @@ for file,digest in [
     p,s=edit(file,digest)
     edits[p]=s.replace("T3 Code","AgentWeave")
 stage_assets(app)
+# A disposable tree previously built for p16 can still contain its generated PNG.
+old_splash=drawables/'weave_splash.png'
+if old_splash.exists():
+    if old_splash.is_symlink() or old_splash.resolve().parent != drawables or old_splash.read_bytes()!=(icons/'splash.png').read_bytes():
+        raise ValueError('Unexpected splash asset in Android build tree')
+    old_splash.unlink()
 for p,data in images.items():
     p.parent.mkdir(parents=True,exist_ok=True)
     if not p.exists() or p.read_bytes()!=data:p.write_bytes(data)

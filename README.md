@@ -17,7 +17,7 @@ Open a project PDF in a conversation, choose **提出修改要求**, drag within
 
 Use `main` for stable desktop builds (the default clone) or `git clone --branch dev https://github.com/E-blueee/agent-weave.git` for development builds. Both desktop platforms share [one manifest](versions.json).
 
-**Android** users can download a signed APK from [GitHub Releases](https://github.com/E-blueee/agent-weave/releases). Android 0.3.0 p16 adds the AgentWeave name and spider icon. Build p11 and later check GitHub directly. Upgrade earlier versions manually once. See the [mobile guide](mobile/README.md).
+**Android** users can download a signed APK from [GitHub Releases](https://github.com/E-blueee/agent-weave/releases). Android 0.3.1 p17 opens without a branded launch animation. Build p11 and later check GitHub directly. Upgrade earlier versions manually once. See the [mobile guide](mobile/README.md).
 
 ## Pick up the last unfinished check
 

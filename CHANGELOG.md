@@ -1,5 +1,10 @@
 # Changes
 
+## Android 0.3.1 p17
+
+- 取消开屏图标和淡出动画。主题就绪后直接显示界面，无需等待对话列表加载完成。保留桌面、快捷方式及应用内的蜘蛛图标。
+- Android shows the first themed screen without a launch logo, fade or wait for the conversation list. Launcher, shortcut and in-app icons remain unchanged.
+
 ## Android 0.3.0 p16
 
 - Android 使用 AgentWeave 名称和蜘蛛图标，覆盖桌面、快捷方式、开屏和应用内标志。可从 p15 直接升级，桌面版保持不变。
