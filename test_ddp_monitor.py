@@ -1,20 +1,37 @@
 """Replay DDP samples offline without reading a live profile or starting training."""
+import base64
+import importlib.util
 import json
 import os
 from pathlib import Path
-import runpy
 import sys
 import tempfile
 import time
 
 root=Path(__file__).resolve().parent
-sys.path[:0]=[str(root/'common/services'),str(root/'linux')]
+sys.path[:0]=[str(root/'common/services'),str(root/('windows' if sys.platform=='win32' else 'linux'))]
 with tempfile.TemporaryDirectory() as folder:
-    os.environ['HOME']=folder
+    os.environ['HOME']=os.environ['USERPROFILE']=folder
     os.environ.pop('T3_LIVE_ALERTS',None)
     import backend, monitor
     monitor.match=lambda j:''
-    probe=runpy.run_path(str(root/'common/services/probe.py'),init_globals={'request':{'roots':[folder+os.sep]}})
+    spec=importlib.util.spec_from_file_location('probe',root/'common/services/probe.py')
+    probe=importlib.util.module_from_spec(spec)
+    probe.request={'roots':[folder+os.sep]}
+    spec.loader.exec_module(probe)
+    if sys.platform!='linux':
+        # The remote reader checks /proc/self/fd on Linux. Replay only its
+        # response on other hosts, keeping the real rank and grouping logic.
+        def fixture_tail(path,cursor,limit_bytes=None):
+            p=Path(path)
+            assert p.resolve().parent==Path(folder).resolve()
+            data=p.read_bytes()
+            start=cursor[1] if cursor else 0
+            if limit_bytes:start=max(start,len(data)-limit_bytes)
+            st=p.stat()
+            return dict(cursor=[p.name,len(data),st.st_mtime_ns],start=start,
+                        delta=base64.b64encode(data[start:]).decode(),modified=st.st_mtime,header='')
+        probe.tail=fixture_tail
     token='run_1234567890_1234'
     def job(rank, pid, run=token, pipe=False):
         log='' if pipe else str(Path(folder)/(run+'.rank'+rank+'.log'))
@@ -28,9 +45,9 @@ with tempfile.TemporaryDirectory() as folder:
         def fetch(req):
             jobs={j['pid']:dict(j) for j in rows}
             cmds=commands or {j['pid']:['python','train.py',(j['gpu'] or ['0'])[0],'full',token] for j in rows}
-            hidden=probe['collapse_workers'](jobs,req['pids'])
-            probe['identify_ranks'](jobs,cmds,time.time())
-            logs={p:probe['tail'](p,req['cursor'].get(p)) for p in {j['log'] for j in rows} if p and Path(p).exists()}
+            hidden=probe.collapse_workers(jobs,req['pids'])
+            probe.identify_ranks(jobs,cmds,time.time())
+            logs={p:probe.tail(p,req['cursor'].get(p)) for p in {j['log'] for j in rows} if p and Path(p).exists()}
             return dict(ticks=[0,0],jobs=jobs,logs=logs,collapsedKeys=hidden)
         return json.loads(json.dumps(monitor.tick(old or {},regs or {},fetch)))
     def single(s):
