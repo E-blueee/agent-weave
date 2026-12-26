@@ -133,6 +133,7 @@ def renderer(a, system):
 def build(resources, out, system, *, desktop_prefix=b''):
     if isinstance(system, str):
         system = target(system)
+    portable = system.NAME == 'windows' and bool(desktop_prefix)
     out.mkdir(parents=True,exist_ok=True)
     for file,expected in system.ARCHIVES.items():
         original=resources/file
@@ -142,17 +143,24 @@ def build(resources, out, system, *, desktop_prefix=b''):
         if file == system.RENDERER:
             merge_edits(changes,renderer(a, system))
         brand_archive(a, changes, desktop=file == 'app.asar', renderer=file == system.RENDERER)
+        if portable:
+            system.adapt_portable(changes)
         for name,b in changes.items():
             if not name.endswith(('.js', '.cjs', '.mjs')):continue
             mode='commonjs' if name.endswith('.cjs') else 'module'
             proc=subprocess.run(['node','--input-type='+mode,'--check'],input=b,capture_output=True)
             require(proc.returncode==0,name+' '+proc.stderr[-550:].decode(errors='replace'))
-        if system.NAME == 'linux' and file == 'app.asar':
-            # Electron reads this PNG for both new windows and the Linux URL handler.
-            changes['apps/desktop/prod-resources/icon.png'] = (system.DIR / 'agent-weave.png').read_bytes()
+        if file == 'app.asar':
+            # Electron reads these for new windows and the Linux URL handler.
+            if system.NAME == 'linux':
+                changes['apps/desktop/prod-resources/icon.png'] = (system.DIR / 'agent-weave.png').read_bytes()
+            elif system.NAME == 'windows':
+                changes['apps/desktop/prod-resources/icon.ico'] = (system.DIR / 'agent-weave.ico').read_bytes()
         a.write(out/file,changes)
         print(system.NAME,file,len(changes),'verified')
     copy_services(out/'weave'/'services', system)
+    if portable:
+        system.portable_services(out/'weave')
 
 
 def copy_services(dest, system):

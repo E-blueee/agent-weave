@@ -1,4 +1,4 @@
-"""Local desktop actions. Only the fixed public repository and main are eligible."""
+"""Only the main and dev branches of the fixed public repository are eligible."""
 import importlib
 import json
 import os
@@ -7,6 +7,8 @@ import subprocess
 from pathlib import Path
 
 from .deploy import ROOT, REPO
+
+CHANNELS = ('main', 'dev')
 
 
 class CannotUpdate(Exception):
@@ -35,13 +37,41 @@ def read_git(*args):
         raise CannotUpdate('network' if remote else 'checkout')
 
 
-def clean_main():
+def current_channel():
+    if (ROOT/'.git').exists():
+        try:
+            branch = read_git('branch', '--show-current')
+            if branch in CHANNELS:
+                return branch
+        except CannotUpdate:
+            pass  # ZIP installs and machines without Git must still allow local rollback.
+    return None
+
+
+def clean_channel():
     need((ROOT/'.git').exists(), 'zip')
-    remote = read_git('remote', 'get-url', 'origin')
-    need(remote == REPO, 'origin')
-    need(read_git('branch', '--show-current') == 'main', 'branch')
-    need(not read_git('status', '--porcelain'), 'dirty')
-    return remote
+    need(read_git('remote', 'get-url', 'origin') == REPO, 'origin')
+    channel = read_git('branch', '--show-current')
+    need(channel in CHANNELS, 'branch')
+    need(not read_git('status', '--porcelain', '--untracked-files=all'), 'dirty')
+    return channel
+
+
+def local_tip(branch):
+    return read_git('branch', '--list', '--format=%(objectname)', branch)
+
+
+def remote_tip(branch, local):
+    # Fetch the pinned object, never another process's FETCH_HEAD.
+    ref = 'refs/heads/' + branch
+    row = read_git('ls-remote', '--exit-code', REPO, ref).split()
+    need(len(row) == 2 and row[1] == ref and re.fullmatch('[0-9a-f]{40}', row[0]), 'checkout')
+    tip = row[0]
+    if local != tip:
+        read_git('fetch', '--no-tags', REPO, tip)
+        if local:
+            need(read_git('merge-base', local, tip) == local, 'diverged')
+    return tip
 
 
 def notes(text):
@@ -57,20 +87,31 @@ def status(app):
         if meta.is_file():
             selected = json.loads(meta.read_text(encoding='utf8'))
     return dict(platform=app.system.NAME, current=tag, previous=state.get('previous'),
-                commit=selected.get('commit'), git=(ROOT/'.git').exists())
+                commit=selected.get('commit'), git=(ROOT/'.git').exists(), channel=current_channel())
 
 
-def check(app, expected=None):
-    remote = clean_main()
-    # Fetch a pinned object, independent of another process's FETCH_HEAD.
-    tip = read_git('ls-remote', '--exit-code', REPO, 'refs/heads/main').split()[0]
-    need(re.fullmatch('[0-9a-f]{40}', tip), 'checkout')
-    if expected is not None:
-        need(expected == tip, 'changed')
+def check(app, expected=None, target=None):
+    channel = clean_channel()
+    target = target or channel
+    need(target in CHANNELS, 'branch')
+    switching = target != channel
     head = read_git('rev-parse', 'HEAD')
-    if head != tip:
-        read_git('fetch', '--no-tags', REPO, tip)
-        need(read_git('merge-base', head, tip) == head, 'diverged')
+    local = local_tip(target) if switching else head
+    tip = remote_tip(target, local)
+    review = f'{channel}:{target}:{tip}'
+    if expected is not None:
+        need(expected == review, 'changed')
+    if switching:
+        remote_tip(channel, head)  # Don't hide unpublished work on the current branch.
+        spec = json.loads(read_git('show', tip+':versions.json'))
+        need(spec.get('desktopChannels') == list(CHANNELS), 'unsupported')
+    # A different channel or a later release may omit a platform-specific launcher.
+    try:
+        entry = app.entry.resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        pass  # Launchers outside the checkout are unaffected by Git updates.
+    else:
+        need(read_git('ls-tree', '--name-only', tip, '--', entry) == entry, 'unsupported')
     version = read_git('show', tip+':VERSION')
     need(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?', version), 'checkout')
     state = status(app)
@@ -83,17 +124,29 @@ def check(app, expected=None):
             pass
     changelog = notes(read_git('show', tip+':CHANGELOG.md'))
     summary = changelog[0].partition('\n')[2].strip() if changelog and changelog[0].splitlines()[0].strip()==version else ''
-    state.update(tip=tip, version=version, changes=summary[:1800] or log,
-                 available=state['commit'] != tip)
+    need(channel == clean_channel() and head == read_git('rev-parse', 'HEAD'), 'changed')
+    state.update(tip=tip, version=version, changes=summary[:1800] or log, review=review,
+                 target=target, available=switching or head != tip or state['commit'] != tip)
     if expected is None or not state['available']:
         return state
-    need(remote == clean_main() and head == read_git('rev-parse', 'HEAD'), 'changed')
-    if head != tip:
-        read_git('merge', '--ff-only', tip)
-    need(read_git('rev-parse', 'HEAD') == tip and not read_git('status','--porcelain'), 'changed')
-    # Re-enter through the selected installer's new code.
-    subprocess.run(app.command('install'), check=True, stdin=subprocess.DEVNULL,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if switching:
+        need(local_tip(target) == local, 'changed')
+        args = (target,) if local else ('-c', target, tip)
+        read_git('switch', '--no-overwrite-ignore', *args)
+    try:
+        need(clean_channel() == target and read_git('rev-parse', 'HEAD') == (local or tip), 'changed')
+        if local and local != tip:
+            read_git('merge', '--ff-only', '--no-overwrite-ignore', tip)
+        need(read_git('rev-parse', 'HEAD') == tip and clean_channel() == target, 'changed')
+        # Re-enter through the selected installer's new code.
+        subprocess.run(app.command('install'), check=True, stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        # Return to the original channel only if the user has not edited either checkout.
+        if (switching and clean_channel() == target and local_tip(channel) == head
+                and read_git('rev-parse', 'HEAD') in (local, tip)):
+            read_git('switch', '--no-overwrite-ignore', channel)
+        raise
     return status(app)
 
 
@@ -102,13 +155,20 @@ def perform(app, action, expected):
         return status(app)
     if action == 'panel-check':
         return check(app)
+    if action in ('panel-check-main', 'panel-check-dev'):
+        return check(app, target=action.split('-')[-1])
     # A second desktop window cannot stage or roll back concurrently.
     lock = importlib.import_module(app.system.NAME+'.locking')
     with (app.base/'desktop-update.lock').open('a+b') as handle:
         lock.flock(handle, lock.LOCK_EX)
         if action == 'panel-install':
-            need(expected and re.fullmatch('[0-9a-f]{40}', expected), 'changed')
-            return check(app, expected)
+            # A rolled-back desktop sends just the SHA. It may update its own
+            # channel only. check() still verifies the branch and remote tip.
+            if expected and re.fullmatch('[0-9a-f]{40}', expected):
+                channel = clean_channel()
+                expected = f'{channel}:{channel}:{expected}'
+            need(expected and re.fullmatch('(main|dev):(main|dev):[0-9a-f]{40}', expected), 'changed')
+            return check(app, expected, expected.split(':')[1])
         need(action == 'panel-rollback' and expected and app.state().get('previous') == expected, 'changed')
         app.rollback(quiet=True)
         return status(app)

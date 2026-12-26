@@ -82,3 +82,19 @@ for(const retryAt of [null,undefined,NaN,Infinity,-Infinity,1e18,"",173000000012
 }
 console.log("PASS connection diagnosis with valid, missing and invalid retry times");
 console.log("PASS same-device retry, changing scope, visibility, late timers, native refresh, unsupported hosts, original panels and version");
+
+const settingsSource=read("features/settings/SettingsRouteScreen.tsx");
+assert.doesNotMatch(read("App.tsx"),/SettingsStarPrompt|UpgradeStarNotice/);
+assert.match(read("App.tsx"),/<NavigationBackdrop>\s*<Navigation\s[^>]+\/>\s*<\/NavigationBackdrop>/);
+assert.match(settingsSource,/function ConfiguredSettingsRouteScreen\(\)[\s\S]+<SettingsStarPrompt>[\s\S]+<\/SettingsStarPrompt>[\s\S]+function LocalSettingsRouteScreen/);
+assert.doesNotMatch(settingsSource.split("function LocalSettingsRouteScreen")[1],/SettingsStarPrompt/);
+assert.match(read("features/settings/PersonalUpdate.tsx"),/<StarLink \/>/);
+console.log("PASS only account-enabled Settings hosts the prompt, About retains a voluntary link");
+
+const spec=require("../../versions.json").androidSource;
+const gradle=read("../android/app/build.gradle");
+assert.equal(Number(gradle.match(/^\s*versionCode (\d+)\s*$/m)?.[1]),spec.build);
+assert.equal(gradle.match(/^\s*versionName "([^"]+)"/m)?.[1],spec.version);
+assert.ok(read("../app.config.ts").includes('version: "'+spec.version+'"'));
+assert.match(read("../android/app/src/main/assets/agent-weave-source.txt").trim(),/^(development|[a-f0-9]{40})$/);
+console.log("PASS Android and Expo versions match the shared manifest, source marker staged");

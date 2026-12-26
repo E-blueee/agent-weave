@@ -3,6 +3,8 @@
 .awu-body{border:1px solid var(--awu-border);border-radius:14px;background:color-mix(in srgb,var(--background) 96%,currentColor);padding:16px}
 .awu-line,.awu-version,.awu-buttons{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .awu-line{justify-content:space-between;margin-bottom:10px}
+.awu-channel button{color:var(--awu-accent);font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.awu-channel button:disabled{opacity:.55;cursor:wait}
 .awu-line span{color:var(--awu-accent);border-radius:12px;padding:3px 9px;background:color-mix(in srgb,var(--awu-accent) 10%,transparent);font-size:12px}
 .awu-version{padding:3px 0}
 .awu-version span{min-width:7em;color:var(--muted-foreground)}

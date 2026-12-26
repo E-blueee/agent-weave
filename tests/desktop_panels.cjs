@@ -24,12 +24,14 @@ module.exports=async function(w,X,app){
  w.awWorkspaceLanguage=()=> 'zh';
  w.awPersonalUpdate=async op=>{
   calls.push(op);
-  return {running:version,previous:'1.2.2-aaaaaaaaaa',git:true,platform:'windows',
+  return {running:version,previous:'1.2.2-aaaaaaaaaa',git:true,platform:'windows',channel:'main',
+    ...(op==='check-dev'?{available:true,target:'dev',version:'1.4.0-dev.1'}:{}),
     current:op==='install'?next:version,...(op==='check'?{available:true,version:'1.3.0',changes:'Example <style>'}:{})}
  };
  app.render(h(panel));
  await until(()=>q('.awu-buttons button')&&!q('.awu-buttons button').disabled);
  assert(q('.awu').textContent.includes('当前运行'));
+ assert(q('.awu-channel').textContent.includes('正式版 · main'));
  q('.awu-buttons button').click();
  await until(()=>q('.awu-buttons')?.children.length===3);
  assert(!q('.awu style'));
@@ -37,7 +39,14 @@ module.exports=async function(w,X,app){
  await until(()=>q('.awu').textContent.includes('下次启动'));
  assert.deepEqual(calls,['status','check','install']);
  q('.awu-buttons button:last-child').click();
- await until(()=>calls.at(-1)==='rollback'&&!q('.awu-buttons button').disabled);
+ await until(()=>calls.at(-1)==='rollback'&&!q('.awu').textContent.includes('下次启动')&&!q('.awu-buttons button').disabled);
+ q('.awu-channel button').click();
+ await until(()=>calls.at(-1)==='check-dev'&&q('.awu-primary')?.textContent.includes('切换渠道并安装'));
+ assert.match(q('.awu').textContent,/开发版 · dev/);
+ assert.match(q('.awu-primary').textContent,/切换渠道并安装/);
+ q('.awu-channel button').click();
+ await until(()=>calls.at(-1)==='status'&&!q('.awu').textContent.includes('切换渠道并安装'));
+ assert.doesNotMatch(q('.awu').textContent,/切换渠道并安装/);
  const readingHook=eval(src('shared/reader.js')+'\nuseTmReading');
  function Mode({request}){
   const [read,change]=readingHook(JSON.stringify(['file.md',request]));

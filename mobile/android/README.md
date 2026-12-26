@@ -1,1 +1,31 @@
-Reserved for reviewed mobile components. The public channel currently ships desktop patches only.
+# Build Agent Weave for Android
+
+[Install and update / 手机端安装和更新](../README.md)
+
+1. Use a disposable T3 Code v0.1.15 source tree. Install the upstream dependencies, use the preview variant (`com.t3tools.t3code.preview`) and turn off Expo OTA updates. In `apps/mobile` run Android prebuild. Remove `signingConfig signingConfigs.debug` only from the generated release block, replacing it with `// Offline signing after assembly`.
+2. Use a verified Linux T3 Code 0.1.15 installation for the offline PowerPoint viewer. Set `AW_ANDROID_UPSTREAM` to the extracted directory containing `resources/app.asar`. Defaults are `~/.local/opt/agent-weave/upstream-0.1.15`, then `~/.agent-weave-desktop/upstream-0.1.15`.
+3. Set `androidSource` in the repository's `versions.json`. Gradle and Expo use `version` as the visible version, e.g. `0.3.0` or `0.3.0-dev.1`. Increase `build` (Android `versionCode`) for every release, including previews. Keep it above 14 and all earlier builds. Apply both overlays to a fresh tree from the same clean Agent Weave commit.
+
+~~~sh
+python3 -B mobile/shared/apply.py /path/to/disposable-t3-source
+python3 -B mobile/android/apply_android.py /path/to/disposable-t3-source
+~~~
+
+4. Run TypeScript checks and assemble the ARM64 release in the patched upstream tree. Keep builds and credentials outside the repository. Sign locally with the existing Android key. Verify upgrade, pairing, background reconnect, update checks and absence of private data. Test with `AW_MOBILE_TREE` set to the patched source root, and `TS` and `JSDOM` set to their installed module paths.
+
+~~~sh
+python3 -B tests/preview.py
+python3 -B mobile/android/release.py /path/to/agent_weave-x.y.z-pN-arm64.apk /path/to/trusted-previous.apk /path/to/android-sdk/build-tools/37.0.0
+~~~
+
+5. The command verifies the APK against the latest trusted build and produces a SHA-256 file offline. Only for an approved public release, append `--publish --notes /path/to/notes.md` using authenticated GitHub CLI. The signed APK's source marker and clean checkout must match the public branch tip. Stable releases use `main`. Versions containing `-dev.` use `dev` and are marked as prereleases for manual installation. The script checks both uploaded assets before publishing the draft. Verify the anonymous download and digest afterwards.
+
+The update feed keeps the `-pN` suffix for p11–p14. For example, version `0.3.0` with build 15 uses tag `android-0.3.0-p15` and file `agent_weave-0.3.0-p15-arm64.apk`. A preview with build 16 would use `android-0.3.1-dev.1-p16` and `agent_weave-0.3.1-dev.1-p16-arm64.apk`. Legacy `x.y.z-pN` labels remain valid when N matches the build. Never move a published tag.
+
+## 安卓构建与发布
+
+在一次性的 T3 Code v0.1.15 源码副本中配置预览渠道并关闭 OTA。为离线幻灯片预览准备校验过的 Linux 原版程序。调整 `versions.json` 的 `androidSource`，递增构建号，在同一干净的公开源码提交上执行以上两层补丁。构建 ARM64 APK，在仓库外用原密钥签名，验证覆盖安装、重连和更新。
+
+手机显示 `version`，Android 按 `build` 判断是否升级。正式版和预发布版共用递增的构建号。比如 `0.3.0` 第 15 次构建使用标签 `android-0.3.0-p15` 和文件 `agent_weave-0.3.0-p15-arm64.apk`，保证 p14 可识别。旧版名已有 `-pN` 时不重复追加。
+
+`release.py` 默认只做离线校验并生成摘要。经批准发布时追加 `--publish --notes 发布说明.md`。签名 APK 内记录的提交、本地干净检出和公开分支最新提交必须一致。正式版取 `main`，带 `-dev.` 的版本取 `dev` 并标记为预发布，供手动安装。已有标签不能复用。上传后核对匿名下载与摘要。不要上传密钥、个人配置或用户数据。

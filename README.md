@@ -13,7 +13,11 @@ Open a project PDF in a conversation, choose **提出修改要求**, drag within
 
 ![T3 workspace with the project sidebar, conversation and Markdown comments](docs/images/en/ui.png)
 
-**0.2.0-beta.9** · Unofficial experimental patch for [T3 Code 0.1.15](https://github.com/pingdotgg/t3code) · Linux x64 / Windows x64 · [MIT](LICENSE)
+**0.3.0-dev.1** · Unofficial experimental patch for [T3 Code 0.1.15](https://github.com/pingdotgg/t3code) · Linux x64 / Windows x64 · [MIT](LICENSE)
+
+Use `main` for stable desktop builds (the default clone) or `git clone --branch dev https://github.com/E-blueee/agent-weave.git` for development builds. Both desktop platforms share [one manifest](versions.json).
+
+**Android** users can download a signed APK from [GitHub Releases](https://github.com/E-blueee/agent-weave/releases). Build p11 and later check GitHub directly. Upgrade earlier versions manually once. See the [mobile guide](mobile/README.md).
 
 ## Pick up the last unfinished check
 
@@ -88,7 +92,7 @@ Pin a rule, record a decision or track the next task. Switch projects to see whi
 
 ![Shared project memory](docs/images/en/memory.png)
 
-**Ask to remember a rule**
+#### Ask to remember a rule
 
 With recording enabled, send “Remember to run tests before releases” or append “（把这一条加入项目记忆中）” to a project rule in the same message, then check Memory after the turn completes. For memory requests, the client reminds agents to leave project files such as `AGENTS.md` and `MEMORY.md` untouched unless a file edit is explicitly requested. Existing instructions and file permissions stay as they are.
 
@@ -186,11 +190,11 @@ In a DOCX preview, drag over a region and enter a change request. Review the num
 
 ![Comment on a Word page](docs/images/en/annotate-word.png)
 
-**Comment on a PDF page**
+#### Comment on a PDF page
 
 Open a project PDF, choose **提出修改要求** and drag within a page. Save comments on several pages, review them with optional crops and submit them once. Selections stay anchored when you scroll with the wheel, hold near an edge or drag the scrollbar. Press Escape once to leave selection mode; saved comments remain.
 
-**Send review comments with a message**
+#### Send review comments with a message
 
 After saving comments on a side document preview, type additional instructions in the central composer and press Send. Pending comments are combined with your text and the optional crop image in one message. If sending is blocked or fails, the comments stay saved and your original draft is restored.
 
@@ -200,7 +204,7 @@ Double-click a rendered paragraph to edit it, append a paragraph or switch to so
 
 ![Edit Markdown in reading view](docs/images/en/markdown.png)
 
-**Navigate a long Markdown file**
+#### Navigate a long Markdown file
 
 Open a Markdown file in **Read** mode and select **Contents**. Search headings or use the arrows to go to the previous and next section. The list follows the document as you scroll. It only appears for documents with headings and never changes your files. Chat links open Markdown in reading mode and locate the linked block.
 
@@ -245,11 +249,11 @@ Choose a metric and switch between recent points and available history. Compare 
 
 ![See the full recorded curve](docs/images/en/curve.png)
 
-**Browse earlier curves**
+#### Browse earlier curves
 
 Open **Experiment monitor → History** to search recorded runs, switch metrics, zoom into an interval or copy CSV data. Only collected values are shown; a finished process alone does not prove a result.
 
-**Follow a multi-process run**
+#### Follow a multi-process run
 
 The ranks of one DDP run share a single card. Missing ranks, rank log errors and out-of-memory failures are reported on it.
 
@@ -323,9 +327,9 @@ Select English or Simplified Chinese in Memory settings. Core memory, quota and 
 
 ![Switch interface language](docs/images/en/language.png)
 
-**Check for desktop updates**
+#### Check for desktop updates
 
-Open **Settings → About → Version and updates** to review the current build, check the `main` branch of this repository, read the release notes, install an update for the next launch or select the previous build. Online updates need a clean Git checkout of this repository. ZIP installations keep using the installer.
+Open **Settings → About → Version and updates** to review the current build, choose stable (`main`) or development (`dev`), read the release notes, install an update for the next launch or select the previous build. Online updates need a clean Git checkout of this repository. ZIP installations keep using the installer.
 
 **Keep a rollback build**
 
@@ -353,8 +357,8 @@ Replace `install` in the platform command with the action below. The running des
 
 | Task | Action |
 | --- | --- |
-| Check for updates | Run `check` to review changes, then `update` to confirm a fast-forward on a clean main branch. After a manual pull, run `install` to rebuild. |
-| Update from the desktop | **Settings → About → Version and updates** checks `main`, shows the release notes and stages the next launch or a rollback. |
+| Check for updates | Run `check` to review changes, then `update` to confirm a fast-forward on a clean channel branch. After a manual pull, run `install` to rebuild. |
+| Update from the desktop | **Settings → About → Version and updates** checks the selected channel, shows the release notes and stages the next launch or a rollback. |
 | Restore a build | Use `rollback` to select the previous build and `status` to verify the next launch. User data stays as it is. |
 | Return to stock T3 | Quit the patched desktop and launch the original app. Keep your data until you verify your backups. |
 

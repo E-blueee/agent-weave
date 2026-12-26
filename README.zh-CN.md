@@ -13,7 +13,11 @@
 
 ![T3 工作区中的项目侧栏、对话和 Markdown 批注](docs/images/zh-CN/ui.png)
 
-**0.2.0-beta.9** · [T3 Code 0.1.15](https://github.com/pingdotgg/t3code) 非官方实验性补丁 · Linux x64 / Windows x64 · [MIT 许可](LICENSE)
+**0.3.0-dev.1** · [T3 Code 0.1.15](https://github.com/pingdotgg/t3code) 非官方实验性补丁 · Linux x64 / Windows x64 · [MIT 许可](LICENSE)
+
+桌面正式版使用 `main`，开发版使用 `dev`。安装时默认获取正式版。要试用开发版，首次克隆时使用 `git clone --branch dev https://github.com/E-blueee/agent-weave.git`。两个平台共用[版本表](versions.json)。
+
+**Android** 用户可从 [GitHub Releases](https://github.com/E-blueee/agent-weave/releases) 下载签名 APK。p11 起可直接在手机端检查更新，旧版请先手动覆盖安装一次。详见[手机端指南](mobile/README.md)。
 
 ## 换个智能体，接着做上次的检查
 
@@ -88,7 +92,7 @@ Python 3.8+、支持 FTS5 和 JSON1 的 SQLite、Node.js 24、Git、curl
 
 ![共享项目记忆](docs/images/zh-CN/memory.png)
 
-**让记忆服务记住规则**
+#### 让记忆服务记住规则
 
 开启自动记录后，可发送“每次发布前跑测试。（把这一条加入项目记忆中）”或“记住：每次发布前跑测试”，对话轮次完成后在「记忆管理」核对结果。普通对话提到记忆时，客户端会提醒模型使用 T3 记忆管理，未经明确要求不要新建或改写 `AGENTS.md`、`MEMORY.md` 等文件。此提示不改变文件权限，项目已有指令继续生效。
 
@@ -186,11 +190,11 @@ Python 3.8+、支持 FTS5 和 JSON1 的 SQLite、Node.js 24、Git、curl
 
 ![Word 框选批注](docs/images/zh-CN/annotate-word.png)
 
-**PDF 框选批注**
+#### PDF 框选批注
 
 打开项目 PDF，点击「提出修改要求」后在页面内拖框。可在不同页分别框选，核对可选截图后一次提交。滚动滚轮、在上下边缘停留或拖动滚动条时，选区会保持并重新计算。按一次 Esc 退出框选状态，已保存的批注仍保留。
 
-**批注随消息发送**
+#### 批注随消息发送
 
 保存侧边文档的批注后，可以直接在中间输入框补充文字并点击发送，未提交的批注、文字和可选截图会合并为一条消息。发送被阻止或失败时保留批注并恢复原草稿。
 
@@ -200,7 +204,7 @@ Python 3.8+、支持 FTS5 和 JSON1 的 SQLite、Node.js 24、Git、curl
 
 ![渲染与编辑 Markdown](docs/images/zh-CN/markdown.png)
 
-**Markdown 目录**
+#### Markdown 目录
 
 在右侧打开 Markdown 文件，切到「阅读」，点击正文上方的「目录」即可按层级查找标题。输入关键词后按回车跳转，右侧箭头可直达上一节和下一节。目录栏跟随阅读位置显示当前章节，没有标题时自动隐藏。从对话点击 Markdown 链接时默认打开阅读模式并定位对应区块。目录不会写入原文件。
 
@@ -245,11 +249,11 @@ Python 3.8+、支持 FTS5 和 JSON1 的 SQLite、Node.js 24、Git、curl
 
 ![完整曲线与平滑](docs/images/zh-CN/curve.png)
 
-**历史曲线**
+#### 历史曲线
 
 进入「实验监控 → 历史曲线」搜索已记录的训练，切换指标、框选缩放区间或复制 CSV。只显示采集到的数值，进程退出本身不代表训练成功。
 
-**多进程训练**
+#### 多进程训练
 
 同一次 DDP 训练的各个 rank 合并显示为一张卡片，并提示缺失的 rank、rank 日志异常或显存不足。
 
@@ -323,9 +327,9 @@ Python 3.8+、支持 FTS5 和 JSON1 的 SQLite、Node.js 24、Git、curl
 
 ![界面语言](docs/images/zh-CN/language.png)
 
-**桌面端检查更新**
+#### 桌面端检查更新
 
-在桌面端打开「设置 → 关于 → 版本与更新」，查看本机运行版本和更新日志，检查本仓库的 `main` 分支，安装已核对的更新或选择上一构建。在线更新需要本仓库干净的 Git 检出；ZIP 安装请继续使用安装命令。
+在桌面端打开「设置 → 关于 → 版本与更新」，查看本机运行版本和更新日志，选择正式版 `main` 或开发版 `dev`，安装已核对的更新或选择上一构建。在线更新需要本仓库干净的 Git 检出；ZIP 安装请继续使用安装命令。
 
 **保留可回退构建**
 
@@ -353,8 +357,8 @@ Python 3.8+、支持 FTS5 和 JSON1 的 SQLite、Node.js 24、Git、curl
 
 | 想做什么 | 操作 |
 | --- | --- |
-| 检查并更新 | 先用 `check` 查看变更。主分支无本地修改时，用 `update` 确认并快进。手动拉取后用 `install` 重新构建。 |
-| 在桌面端更新 | 「设置 → 关于 → 版本与更新」会检查 `main`、显示更新日志，并准备下次启动的版本或回退。 |
+| 检查并更新 | 先用 `check` 查看变更。当前渠道分支无本地修改时，用 `update` 确认并快进。手动拉取后用 `install` 重新构建。 |
+| 在桌面端更新 | 「设置 → 关于 → 版本与更新」会检查所选渠道、显示更新日志，并准备下次启动的版本或回退。 |
 | 回到上一个构建 | 用 `rollback` 选择旧构建，再用 `status` 核对下次启动的版本。回退不会恢复用户数据。 |
 | 使用原版 T3 | 退出补丁版后打开原客户端。确认备份可用前请保留原数据。 |
 

@@ -29,6 +29,9 @@ def check(source, platform):
             assert (ROOT/name).exists() and ROOT in (ROOT/name).resolve().parents, name
     run(sys.executable,'-B','test_portable.py')
     if platform == 'linux':
+        run(sys.executable, '-B', 'tests/managed.py')
+        run(sys.executable, '-B', 'tests/release_source.py')
+        run(sys.executable, '-B', 'tools/test_gallery.py')
         run(sys.executable,'-B','test_parity.py',str(source))
     # smoke builds twice, rolls back, rejects damaged input, and checks platform isolation.
     hashes = smoke(source,platform)

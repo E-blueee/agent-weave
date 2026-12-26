@@ -25,7 +25,8 @@ function AwPersonalUpdates(){
   zip:L('此安装来自压缩包。请用 Git 克隆 Agent Weave 公开仓库以启用在线更新。','Use a Git checkout for online updates.'),
   git:L('找不到 Git，请先安装 Git。','Git is required.'),
   origin:L('仓库来源不匹配，已停止。','Unexpected repository. Update stopped.'),
-  branch:L('请切换到 main 分支后再检查。','Switch to the main branch to check for updates.'),
+  branch:L('仅正式版 main 和开发版 dev 支持在线更新。','Online updates require the main or dev branch.'),
+  unsupported:L('目标版本暂不支持渠道切换。当前渠道已保留。','The target build does not yet support channel switching. Your channel is unchanged.'),
   dirty:L('源码目录有未提交的修改，请先保存到 Git。','Commit or stash your local changes first.'),
   network:L('无法读取公开仓库，请检查 GitHub 连接。','Check your connection to GitHub.'),
   checkout:L('无法核对仓库或版本，请检查本地 Git 状态。','Cannot verify the checkout. Check Git status.'),
@@ -40,6 +41,9 @@ function AwPersonalUpdates(){
   install:L('正在准备更新，请保持 Agent Weave 打开…','Preparing update. Keep Agent Weave open…'),
   rollback:L('正在核验上一构建…','Verifying previous build…')};
  const short=tag=>tag?.replace(/-[a-f0-9]{10}$/,'')||'—';
+ const label=channel=>channel==='dev'?L('开发版 · dev','Development · dev'):L('正式版 · main','Stable · main');
+ const other=info.channel==='dev'?'main':'dev';
+ const switching=info.target&&info.target!==info.channel&&!error;
  const staged=info.current&&info.running!==info.current;
  const version=(label,tag)=>h('div',{className:'awu-version'},h('span',null,label),h('b',{title:tag},short(tag)),
     tag&&h('code',null,tag.match(/-([a-f0-9]{10})$/)?.[1]));
@@ -50,18 +54,24 @@ function AwPersonalUpdates(){
  return h('section',{className:'awu','aria-label':L('版本与更新','Version and updates')},
   h('h2',null,L('版本与更新','Version and updates')),
   h('div',{className:'awu-body'},
-   h('div',{className:'awu-line'},h('strong',null,'Agent Weave'),h('span',null,info.platform==='windows'?'Windows':info.platform==='linux'?'Linux':'',L(' · 私人预览版',' · Preview'))),
+   h('div',{className:'awu-line'},h('strong',null,'Agent Weave'),h('span',null,info.platform==='windows'?'Windows':info.platform==='linux'?'Linux':'')),
+   info.channel&&h('div',{className:'awu-line awu-channel'},
+    h('div',null,L('更新渠道','Update channel'),' · ',label(info.channel)),
+    switching?action('status',L('取消切换','Cancel switch')):
+     action('check-'+other,L('查看','Review ')+label(other))),
    version(L('当前运行','Running'),info.running),
    staged&&version(L('下次启动','Next launch'),info.current),
-   info.available&&version(L('可用更新','Available'),info.version),
+   info.available&&!error&&version(switching?label(info.target):L('可用更新','Available'),info.version),
    info.previous&&version(L('可回退至','Previous'),info.previous),
    h('div',{role:'status',className:error?'awu-error':'awu-message'},
-    busy?status[busy]:error?(errors[error]||errors.failed):info.available?L('新版本已就绪，可下载并安装。','An update is available.'):
+    busy?(status[busy]||status.check):error?(errors[error]||errors.failed):
+    switching?L('确认安装后，本机源码将切换分支。开发版可能不稳定。','Confirming installation switches the local branch. Development builds may be unstable.'):
+    info.available?L('新版本已就绪，可下载并安装。','An update is available.'):
     staged?L('已准备好。完成当前任务后，正常退出并重开 Agent Weave 即可生效。','Ready for the next launch. Finish active work before restarting Agent Weave.'):
     info.git===false?errors.zip:info.tip?L('已是最新版本。','Up to date.'):L('仅更新本机 Agent Weave。不会自动重启或迁移会话。','Updates only this computer. No automatic restart or chat migration.')),
    log&&h('details',{key:log},h('summary',null,L('更新日志','Release notes')+(info.changes?' · '+info.version:'')),h('div',null,log)),
    h('div',{className:'awu-buttons'},
-    info.git!==false&&action('check',L('检查更新','Check for updates'),!info.available||!!error),
-    info.available&&!error&&action('install',L('下载并安装','Download and install'),true),
+    info.git!==false&&!switching&&action('check',L('检查更新','Check for updates'),!info.available||!!error),
+    info.available&&!error&&action('install',switching?L('切换渠道并安装','Switch channel and install'):L('下载并安装','Download and install'),true),
     info.previous&&action('rollback',L('回退版本','Roll back')))))
 }

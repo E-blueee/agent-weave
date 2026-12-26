@@ -77,8 +77,10 @@ class Installation:
         return json.loads(self.state_file.read_text(encoding="utf8"))
 
     def status(self):
+        from .updates import current_channel
         info = self.state()
         info["platform"] = self.system.NAME
+        info["channel"] = current_channel()
         if info.get("current"):
             folder = self.release(info["current"])
             metadata = folder / "source.json"
@@ -137,31 +139,33 @@ class Installation:
         return [sys.executable, "-B", "-X", "utf8", str(self.entry), action]
 
     def update(self, check_only=False):
-        require(git("remote", "get-url", "origin") == REPO, "Unexpected repository URL")
-        require(not git("status", "--porcelain"), "Save local edits before updating")
-        require(git("branch", "--show-current") == "main", "Expected main")
-        git("fetch", "--no-tags", REPO, "refs/heads/main")
-        tip = git("rev-parse", "FETCH_HEAD")
-        if tip == git("rev-parse", "HEAD"):
-            print("Source up to date. Run install to rebuild.")
-            return
-        print("Available:", git("log", "--oneline", "HEAD.." + tip))
-        if check_only or input("Apply this fast-forward update for next launch? [y/N] ").lower() != "y":
-            return
-        git("merge", "--ff-only", tip)
-        subprocess.run(self.command("install"), check=True)
+        from .updates import CannotUpdate, perform
+        try:
+            result = perform(self, "panel-check", None)
+            print("Channel:", result["channel"], result["version"], result["tip"])
+            if not result["available"]:
+                print("Up to date.")
+                return
+            print("Available:", result["changes"])
+            if not check_only and input("Install this update for next launch? [y/N] ").lower() == "y":
+                installed = perform(self, "panel-install", result["review"])
+                print("Ready for the next launch:", installed["current"])
+        except CannotUpdate as exc:
+            raise ValueError("Update stopped (%s). Check the repository and clean main/dev branch." % exc) from exc
 
     def notify(self):
-        stamp = self.base / "last-check"
+        from .updates import check, current_channel
+        channel = current_channel()
+        if channel is None:
+            return
+        stamp = self.base / ("last-check-" + channel)
         if (self.base / "no-check").exists() or (stamp.exists() and time.time() - stamp.stat().st_mtime < 86400):
             return
-        os.environ.update(GCM_INTERACTIVE="Never", GH_PROMPT_DISABLED="1", GIT_TERMINAL_PROMPT="0")
-        if git("remote", "get-url", "origin") != REPO:
-            return
-        tip = git("ls-remote", REPO, "refs/heads/main").split()[0]
+        result = check(self)
         stamp.touch()
-        if tip != git("rev-parse", "HEAD"):
-            self.system.notify("A different version is available. Run the update command after reviewing the changes.")
+        if result["available"]:
+            self.system.notify("Agent Weave %s (%s) is available. Review it in Settings." %
+                               (result["version"], result["channel"]))
 
     def launch(self, extra=()):
         app = self.release(self.state().get("current"))
@@ -184,7 +188,8 @@ def main(installation=None):
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["notify", "install", "launch", "rollback", "status", "update", "check", "sync-mobile",
-                                       "panel-status", "panel-check", "panel-install", "panel-rollback"])
+                                       "panel-status", "panel-check", "panel-check-main", "panel-check-dev",
+                                       "panel-install", "panel-rollback"])
     parser.add_argument("--expected")
     parser.add_argument("--artifact", type=Path, help="Local official installer, or pinned APK for sync-mobile")
     parser.add_argument("--target", choices=["linux", "windows"])

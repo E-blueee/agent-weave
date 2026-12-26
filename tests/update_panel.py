@@ -66,10 +66,14 @@ with tempfile.TemporaryDirectory() as folder:
     origin.mkdir()
     git(origin,'init','-q')
     git(origin,'symbolic-ref','HEAD','refs/heads/main')
+    (origin/'versions.json').write_text('{"desktopChannels":["main","dev"]}')
+    git(origin,'add','versions.json')
     first=publish('1.2.0')
     repo=base/'client'
     git(base,'clone','-q',str(origin),str(repo))
-    app=Installation(target(),base/'profile')
+    entry=base/'fixture.py'
+    entry.write_text('import sys, pathlib\npathlib.Path(__file__).with_suffix(".out").write_text(sys.argv[1])')
+    app=Installation(target(),base/'profile',entry=entry)
     app.check_host()
     for tag in ('old','current'):
         d=app.releases/tag
@@ -103,6 +107,75 @@ with tempfile.TemporaryDirectory() as folder:
             updates.perform(app,'panel-rollback','old')
             verify.assert_called_once_with('old')
             assert app.state()=={'current':'old','previous':'current'}
+        git(origin,'switch','-qc','dev')
+        (origin/'versions.json').write_text('{}')
+        git(origin,'add','versions.json')
+        publish('0.3.0-dev.1')
+        refuses('unsupported','panel-check-dev')
+        (origin/'versions.json').write_text('{"desktopChannels":["main","dev"]}')
+        git(origin,'add','versions.json')
+        dev=publish('0.3.0-dev.2')
+        with patch.object(app, 'entry', repo/'windows'/'portable.py'):
+            refuses('unsupported','panel-check-dev')
+        preview=updates.perform(app,'panel-check-dev',None)
+        assert preview['channel']=='main' and preview['target']=='dev' and preview['available']
+        assert git(repo,'branch','--show-current')=='main'
+        assert preview['review']=='main:dev:'+dev and preview['version']=='0.3.0-dev.2'
+        (repo/'dirty').touch()
+        refuses('dirty','panel-install',preview['review'])
+        (repo/'dirty').unlink()
+        with patch.object(app,'command',return_value=[sys.executable,'-c','raise SystemExit(1)']):
+            try:updates.perform(app,'panel-install',preview['review'])
+            except subprocess.CalledProcessError:pass
+            else:raise AssertionError('failed channel install accepted')
+        assert git(repo,'branch','--show-current')=='main'
+        assert updates.perform(app,'panel-install',preview['review'])['channel']=='dev'
+        assert entry.with_suffix('.out').read_text()=='install'
+        refuses('changed','panel-install',preview['review'])
+        assert updates.check(app)['tip']==dev
+        with patch.object(app,'release',return_value=app.releases/'old'):
+            assert app.status()['channel']=='dev'
+        # The old panel after rollback sends a bare SHA, even on dev.
+        legacy=publish('0.3.0-dev.3')
+        assert updates.perform(app,'panel-check',None)['tip']==legacy
+        entry.with_suffix('.out').unlink()
+        (repo/'dirty').touch()
+        refuses('dirty','panel-install',legacy)
+        (repo/'dirty').unlink()
+        refuses('changed','panel-install',third)  # main tip cannot switch a legacy UI.
+        refuses('changed','panel-install',dev)    # stale dev tip
+        assert git(repo,'rev-parse','HEAD')==dev and not entry.with_suffix('.out').exists()
+        assert updates.perform(app,'panel-install',legacy)['channel']=='dev'
+        assert git(repo,'rev-parse','HEAD')==legacy and entry.with_suffix('.out').read_text()=='install'
+        latest=publish('0.3.0-dev.4')
+        with patch.object(app.system,'notify') as alert:
+            app.notify()
+            app.notify()
+            assert alert.call_count==1 and 'dev' in alert.call_args.args[0]
+        with patch('builtins.input',return_value='n'):
+            app.update()
+        assert git(repo,'rev-parse','HEAD')==legacy
+        entry.with_suffix('.out').unlink()
+        with patch('builtins.input',return_value='y'):
+            app.update()
+        assert git(repo,'rev-parse','HEAD')==latest and entry.with_suffix('.out').read_text()=='install'
+        stable=updates.perform(app,'panel-check-main',None)
+        assert updates.perform(app,'panel-install',stable['review'])['channel']=='main'
+        assert git(repo,'rev-parse','HEAD')==third
+        git(repo,'switch','-qc','experiment')
+        refuses('branch','panel-check')
+        refuses('branch','panel-install',latest)
+        git(repo,'switch','-q','dev')
+        git(repo,'-c','user.name=Fixture','-c','user.email=demo@example.invalid','commit','--allow-empty','-qm','local')
+        unpublished=git(repo,'rev-parse','HEAD')
+        publish('0.3.0-dev.5')
+        refuses('diverged','panel-check')
+        refuses('diverged','panel-install',latest)
+        refuses('diverged','panel-check-main')
+        assert git(repo,'rev-parse','HEAD')==unpublished
+        git(repo,'switch','-q','main')
+        refuses('diverged','panel-check-dev')
         git(repo,'remote','set-url','origin','https://example.invalid/invalid.git')
         refuses('origin','panel-check')
 print('PASS local Git check, pinned upgrade, dirty and changed source, build failure, retry and rollback')
+print('PASS reviewed main/dev switches, CLI, notifications, selected entry, diverged branches and failed switches')

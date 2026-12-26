@@ -41,6 +41,38 @@ def notify(message):
     ctypes.windll.user32.MessageBoxW(0, message, "Agent Weave", 64)
 
 
+def adapt_portable(changes):
+    """Preserve existing storage names in the portable build only."""
+    for name, data in changes.items():
+        if not name.endswith(('.js', '.cjs', '.mjs')):
+            continue
+        data = data.replace(b'.agent-weave-desktop', b'.t3-personal')
+        data = data.replace(b'persist:agent-weave-desktop-project-chat', b'persist:t3-personal-project-chat')
+        data = data.replace(b'agent-weave.machine-name.v1:', b't3-personal.machine-name.v1:')
+        if name == 'apps/desktop/dist-electron/main.cjs':
+            anchor = b'electron.shell.openExternal(externalUrl)'
+            if data.count(anchor) != 1:
+                raise ValueError('Portable Windows external link hook changed')
+            data = data.replace(anchor, b'awOpenExternal(externalUrl, electron.shell)')
+        changes[name] = data
+
+
+def portable_services(folder):
+    for path in (folder/'services').glob('*.py'):
+        data = path.read_bytes()
+        if b'.agent-weave-desktop' in data:
+            data = data.replace(b'.agent-weave-desktop', b'.t3-personal')
+            compile(data, str(path), 'exec')
+            path.write_bytes(data)
+    helper = DIR/'open_web.py'
+    compile(helper.read_bytes(), str(helper), 'exec')
+    shutil.copyfile(helper, folder/'open_web.py')
+
+
 def run():
-    from common.deploy import main
+    root = DIR.parents[1]
+    if DIR.parent.name.lower() == 'repo' and (root/'app/manage.py').is_file():
+        from windows.portable import main
+    else:
+        from common.deploy import main
     main()

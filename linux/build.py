@@ -39,5 +39,12 @@ def notify(message):
 
 
 def run():
+    from .managed import local_entry
+    entry = local_entry(DIR.parent, Path.home())
+    if entry:
+        args = sys.argv[1:]
+        if args[:2] == ["--target", "linux"]:
+            args = args[2:]
+        os.execv(sys.executable, [sys.executable, "-B", "-X", "utf8", str(entry), *args])
     from common.deploy import main
     main()

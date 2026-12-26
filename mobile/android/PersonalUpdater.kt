@@ -6,14 +6,18 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.util.Base64
+import java.net.URL
+import java.net.HttpURLConnection
+import java.io.IOException
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.core.content.FileProvider
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.*
 import com.facebook.react.uimanager.ViewManager
 import java.io.File
 import java.security.MessageDigest
-import java.util.zip.ZipInputStream
+
 
 class PersonalPackage : ReactPackage {
   override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> = listOf(PersonalUpdater(context))
@@ -24,8 +28,6 @@ class PersonalPackage : ReactPackage {
 class PersonalUpdater(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx) {
   override fun getName() = "PersonalUpdater"
   private val dir = File(ctx.cacheDir,"personal-update")
-  private val archive = File(dir,"payload.zip")
-  private val marker = File(dir,"release.id")
   private val ready = File(dir,"update.apk")
   private val partial = File(dir,"partial")
   private val maxSize = 240L * 1024 * 1024
@@ -42,56 +44,116 @@ class PersonalUpdater(private val ctx: ReactApplicationContext) : ReactContextBa
   private fun safely(p: Promise, work: () -> Any) {
     try { p.resolve(work()) } catch (_: Exception) { p.reject("UPDATE_FAILED","Cannot verify or install update") }
   }
-  // Only complete chunks for this exact host, version and digest are reusable.
-  @ReactMethod fun prepare(identity: String, size: Int, chunk: Int, p: Promise) = safely(p) {
-    check(identity.length in 1..1024 && size in 1..maxSize.toInt() && chunk == 196608)
-    dir.mkdirs()
-    if (!marker.isFile || marker.length()>4096 || marker.readText()!=identity || archive.length()>size) {
-      check(!archive.exists() || archive.delete())
-      marker.writeText(identity)
+  private val prefs get() = ctx.getSharedPreferences("weave",0)
+  override fun getConstants(): MutableMap<String,Any> =
+    mutableMapOf("sessionEnabled" to prefs.getBoolean("keep",true))
+  @ReactMethod fun setEnabled(on: Boolean) { prefs.edit().putBoolean("keep",on).apply() }
+  @ReactMethod fun syncSession(online: Boolean, enabled: Boolean) = SessionService.sync(ctx,online,enabled)
+  @ReactMethod fun waitForStop(id: String, p: Promise) = SessionService.waitForStop(id,p)
+
+  private val worker = Executors.newSingleThreadExecutor()
+  private val busy = AtomicBoolean()
+  @Volatile private var cancelled = false
+  @Volatile private var active: HttpURLConnection? = null
+  @ReactMethod fun cancel() {
+    cancelled = true
+    active?.disconnect()
+  }
+  private fun checkRunning() { if (cancelled) throw IOException("Paused") }
+  private fun progress(n: Long, total: Long) {
+    ctx.getJSModule(com.facebook.react.modules.core.DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+      .emit("WeaveDownload",(n*100/total).toInt())
+  }
+  private fun transfer(url: String, total: Long) {
+    val offset = partial.length()
+    if (offset == total) return
+    var target = URL(url)
+    for (hop in 0..5) {
+      checkRunning()
+      check(target.protocol=="https" && target.userInfo==null && target.port in listOf(-1,443) &&
+        (target.host=="github.com" || target.host.endsWith(".githubusercontent.com")))
+      val c = target.openConnection() as HttpURLConnection
+      active = c
+      try {
+        c.instanceFollowRedirects=false
+        c.connectTimeout=15000
+        c.readTimeout=30000
+        c.setRequestProperty("Accept-Encoding","identity")
+        if(offset>0) c.setRequestProperty("Range","bytes=$offset-")
+        val status=c.responseCode
+        if(status in listOf(301,302,303,307,308)) {
+          target=URL(target,checkNotNull(c.getHeaderField("Location")))
+          continue
+        }
+        if(status!=200 && status!=206) throw IOException("Download unavailable")
+        val append=status==206
+        if(append) check(c.getHeaderField("Content-Range")=="bytes $offset-${total-1}/$total")
+        var n=if(append) offset else 0L
+        var percent=-1L
+        c.inputStream.use { input ->
+          java.io.FileOutputStream(partial,append).buffered().use { out ->
+            val buf=ByteArray(65536)
+            while(true) {
+              checkRunning()
+              val count=input.read(buf)
+              if(count<0) break
+              n+=count
+              check(n<=total)
+              out.write(buf,0,count)
+              if(n*100/total!=percent) { progress(n,total);percent=n*100/total }
+            }
+          }
+        }
+        if(n!=total) throw IOException("Incomplete download")
+        return
+      } finally { active=null;c.disconnect() }
     }
-    val length = archive.length()
-    val offset = if(length==size.toLong()) length else length-length%chunk
-    if(length!=offset) java.io.RandomAccessFile(archive,"rw").use { it.setLength(offset) }
-    offset.toInt()
+    error("Too many redirects")
   }
-  @ReactMethod fun writePart(identity: String, offset: Int, encoded: String, p: Promise) = safely(p) {
-    check(marker.readText()==identity)
-    check(encoded.length in 1..350000 && offset>=0)
-    dir.mkdirs()
-    if (offset == 0) partial.delete()
-    check(archive.length() == offset.toLong())
-    val bytes=Base64.decode(encoded, Base64.NO_WRAP)
-    check(bytes.isNotEmpty() && offset+bytes.size <= maxSize)
-    archive.appendBytes(bytes)
-    offset + bytes.size
-  }
-  @ReactMethod fun unpack(identity: String, versionCode: Int, digest: String, p: Promise) = safely(p) {
-    check(marker.readText()==identity)
-    val hash = MessageDigest.getInstance("SHA-256")
-    try {
-      ZipInputStream(archive.inputStream().buffered()).use { zip ->
-        val entry=checkNotNull(zip.nextEntry)
-        check(!entry.isDirectory && entry.name.endsWith(".apk"))
-        var size=0L
-        partial.outputStream().buffered().use { out ->
+  @ReactMethod fun download(version: String, build: Int, size: Int, digest: String, p: Promise) {
+    if (!busy.compareAndSet(false,true)) { p.reject("BUSY","Download in progress");return }
+    cancelled=false
+    worker.execute {
+      try {
+        require(version.matches(Regex("""[0-9]+[.][0-9]+[.][0-9]+-p$build""")))
+        require(digest.matches(Regex("[a-f0-9]{64}")) && size in 1..maxSize.toInt())
+        val url="https://github.com/E-blueee/agent-weave/releases/download/android-$version/agent_weave-$version-arm64.apk"
+        dir.mkdirs()
+        val marker=File(dir,"digest")
+        if (!marker.isFile || marker.readText()!=digest || partial.length()>size) {
+          check(!partial.exists() || partial.delete())
+          marker.writeText(digest)
+        }
+        for(attempt in 0..2) {
+          try { transfer(url,size.toLong());break }
+          catch(e: IOException) {
+            if (cancelled || attempt==2) throw e
+            Thread.sleep(1000L shl attempt)
+          }
+        }
+        checkRunning()
+        val hash=MessageDigest.getInstance("SHA-256")
+        partial.inputStream().use { input ->
           val buf=ByteArray(65536)
           while(true) {
-            val n=zip.read(buf)
+            val n=input.read(buf)
             if(n<0) break
-            size+=n
-            check(size<=maxSize)
-            out.write(buf,0,n)
             hash.update(buf,0,n)
           }
         }
-        check(zip.nextEntry==null)
-      }
-      check(hash.digest().joinToString("") { "%02x".format(it) } == digest)
-      verify(partial,versionCode)
-      check(partial.renameTo(ready))
-      true
-    } finally { archive.delete();partial.delete();marker.delete() }
+        check(hash.digest().joinToString("") { "%02x".format(it) }==digest)
+        verify(partial,build)
+        checkRunning()
+        check(partial.renameTo(ready))
+        marker.delete()
+        p.resolve(true)
+      } catch (_: IOException) {
+        p.reject(if(cancelled) "PAUSED" else "NETWORK","Download interrupted")
+      } catch (_: Exception) {
+        partial.delete()
+        p.reject("INVALID","Invalid update")
+      } finally { busy.set(false) }
+    }
   }
   @ReactMethod fun install(versionCode: Int, p: Promise) = safely(p) {
     verify(ready,versionCode)

@@ -1,5 +1,5 @@
 """Use extracted official x64 application directories, never an active profile."""
-import os, sys, tempfile, subprocess, json
+import os, sys, tempfile, subprocess, json, struct
 from pathlib import Path
 from common import bundle
 from common.deploy import Installation
@@ -58,6 +58,24 @@ def check_outline(server, root):
     return bundle.sha(module+settings+pdf+hooks)
 
 
+def check_windows_portable(src, system, out):
+    prefix = (system.DIR / "profile-init.cjs").read_bytes() + b"\n"
+    bundle.build(src / "resources", out, system, desktop_prefix=prefix)
+    desktop = bundle.Archive(out / "app.asar").read("apps/desktop/dist-electron/main.cjs")
+    client = bundle.Archive(out / "server.asar").read(bundle.PREFIX + "main-BhaM5q58.js")
+    assert desktop.startswith(prefix)
+    assert desktop.count(b"awOpenExternal(externalUrl, electron.shell)") == 1
+    assert b"persist:t3-personal-project-chat" in desktop
+    assert b"t3-personal.machine-name.v1:" in client
+    assert b".agent-weave-desktop" not in desktop + client
+    assert (out / "weave/open_web.py").read_bytes() == (system.DIR / "open_web.py").read_bytes()
+    for script in (out / "weave/services").glob("*.py"):
+        assert b".agent-weave-desktop" not in script.read_bytes()
+    if sys.platform == 'win32':
+        subprocess.run([sys.executable, '-B', str(system.DIR / 'test_open_web.py')], check=True)
+    print("PASS Windows portable profile layout and browser integration")
+
+
 def smoke(src,platform):
     system=target(platform)
     with tempfile.TemporaryDirectory() as folder:
@@ -77,6 +95,17 @@ def smoke(src,platform):
             icon = app.read('apps/desktop/prod-resources/icon.png')
             assert icon == (system.DIR / 'agent-weave.png').read_bytes()
             assert icon.startswith(b'\x89PNG\r\n\x1a\n') and icon[16:24] == (1024).to_bytes(4, 'big') * 2
+        else:
+            # Windows takes the taskbar and Alt+Tab icons from this ICO.
+            icon = app.read('apps/desktop/prod-resources/icon.ico')
+            assert icon == (system.DIR / 'agent-weave.ico').read_bytes()
+            assert icon[:6] == b'\x00\x00\x01\x00\x07\x00'
+            entries = [struct.unpack_from('<BBBBHHII', icon, 6 + 16 * i) for i in range(7)]
+            assert [e[0] for e in entries] == [16, 24, 32, 48, 64, 128, 0]
+            assert all(icon[e[7]:e[7] + 8] == b'\x89PNG\r\n\x1a\n' for e in entries)
+            assert b"awOpenExternal" not in app.read("apps/desktop/dist-electron/main.cjs")
+            assert not (ver / "resources/weave/open_web.py").exists()
+            check_windows_portable(src, system, root / "portable")
         server=bundle.Archive(ver/'resources/server.asar') if platform=='windows' else app
         native = app.read('apps/desktop/dist-electron/main.cjs')
         assert b'APP_BASE_NAME = "Agent Weave"' in native

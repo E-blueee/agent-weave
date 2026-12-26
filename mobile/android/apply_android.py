@@ -1,5 +1,7 @@
 from pathlib import Path
 import hashlib,sys,json
+from release import SOURCE_ASSET, android_spec, source_stamp
+spec=android_spec()
 base=Path(__file__).resolve().parent
 app=Path(sys.argv[1]).resolve()/'apps/mobile'
 cache=app.parent.parent.parent/'update'/'overlay-originals'
@@ -26,7 +28,11 @@ def insert(s,anchor,addition):
 main="android/app/src/main/"
 kt=main+"java/com/t3tools/t3code/preview/"
 p,s=edit('android/app/build.gradle','d64b1296563ae2cde6f3fb55d1d572e1c783d3f3ad22fa904934f048198461b5')
-edits[p]=s.replace('versionCode 1\n','versionCode 10\n').replace('versionName "2.5.0"','versionName "2.5.0-p10"')+text('chrome.gradle')+"""
+# Make SoLoader use the installed native library directory even when Android
+# translates ARM64 on an x86_64 host. Keep the single ARM64 distribution.
+if s.count("useLegacyPackaging enableLegacyPackaging.toBoolean()")!=1:raise ValueError('JNI packaging drift')
+s=s.replace("useLegacyPackaging enableLegacyPackaging.toBoolean()", "useLegacyPackaging true")
+edits[p]=s.replace('versionCode 1\n',f'versionCode {spec["build"]}\n').replace('versionName "2.5.0"',f'versionName "{spec["version"]}"')+text('chrome.gradle')+"""
 // Metro follows workspace imports. Gradle's default JS inputs stop at apps/mobile.
 def personalSharedSources = fileTree(new File(rootDir, "../../../packages")) {
     include "client-runtime/src/**/*.ts", "contracts/src/**/*.ts"
@@ -40,6 +46,11 @@ tasks.configureEach { task ->
 """
 p,s=edit(main+'AndroidManifest.xml','9856ac9548a76129e121462773893035d9bee1c75366523fbfe2a30fea452642')
 s=insert(s,'  <queries>','  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n')
+s=insert(s,'  <queries>', '  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>\n')
+s=insert(s,'  </application>','''    <service android:name=".SessionService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keep an active user-paired remote coding session connected while switching apps"/>
+    </service>
+''')
 s=s.replace('<queries>','<queries>\n    <package android:name="com.android.chrome"/>')
 edits[p]=insert(s,'  </application>','''    <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.personal.updates" android:exported="false" android:grantUriPermissions="true">
       <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/personal_updates"/>
@@ -48,7 +59,7 @@ edits[p]=insert(s,'  </application>','''    <provider android:name="androidx.cor
 edits[edit(main+'res/xml/personal_updates.xml')[0]]='<paths><cache-path name="updates" path="personal-update/"/></paths>\n'
 p,s=edit(kt+'MainApplication.kt','cc1c9e5cef2079929a0240f395ab7062f29e3f4f08786c978c531a2791e73479')
 edits[p]=insert(s,'          // Packages that cannot','          add(PersonalPackage())\n')
-for name in ['TpBrowser.kt','PersonalUpdater.kt','DeckManager.kt','DeckView.java']:edits[edit(kt+name)[0]]=text(name)
+for name in ['SessionService.kt','TpBrowser.kt','PersonalUpdater.kt','DeckManager.kt','DeckView.java']:edits[edit(kt+name)[0]]=text(name)
 from pptx_routes import apply_routes
 from pptx_assets import stage_assets
 apply_routes(edit,edits)
@@ -63,11 +74,55 @@ s=s.replace('const version = Constants.expoConfig?.version', 'const version = Ap
 edits[p]='import { PersonalUpdate } from "./PersonalUpdate";\n'+insert(s,"        <AppSettingsSection />","        <PersonalUpdate />\n")
 edits[edit(settings+"PersonalUpdate.tsx")[0]]=text("PersonalUpdate.tsx")
 edits[edit(settings+"UpdateTransfer.ts")[0]]=text("UpdateTransfer.ts")
+p,s=edit('app.config.ts','621bff188bb818f69f62bade4a0a5bbf44db99ce68d08231da45b65bca64706f')
+s=s.replace('appName: "T3 Code Preview"','appName: "agent_weave"')
+edits[p]=s.replace('version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.5.0"',f'version: "{spec["version"]}"')
+p,s=edit(main+'res/values/strings.xml','ddcc6432b6ebbf0723b6dec8e1c8b8265b3ff75feb744f5c85b6321636f2ac13')
+edits[p]=s.replace('>T3 Code Preview<','>agent_weave<')
+p,s=edit(main+'res/drawable/splashscreen_logo.xml','a6cdccd1e1f2660a42a4fa72e61fbf9d58acbd809050cdda8e73d56104f96799')
+edits[p]='<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/weave_logo" android:inset="18%"/>\n'
+for kind,digest in [('ic_launcher','4695650219221a8a70d9aa16e683ddfc6587c52ebb465aa43508c94bc9fd6d34'),
+                    ('shortcut_icon','acd814ce04376a44cdf9680108d008442258f98447bd29748d8c3a76b89aa97d')]:
+    for suffix in ('','_round'):
+        p,_=edit(main+'res/mipmap-anydpi-v26/'+kind+suffix+'.xml',digest)
+        edits[p]='''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@android:color/white"/>
+    <foreground><inset android:drawable="@drawable/weave_logo" android:inset="12%"/></foreground>
+</adaptive-icon>
+'''
+logo=app/main/'res/drawable-nodpi/weave_logo.png'
+logo.parent.mkdir(exist_ok=True)
+icon=(base.parents[1]/'common/icons/512.png').read_bytes()
+if not logo.exists() or logo.read_bytes()!=icon:logo.write_bytes(icon)
+edits[edit(main+'res/drawable/weave_status.xml')[0]]=text('weave_status.xml')
+edits[edit(main+'assets/agent-weave-LICENSE.txt')[0]]=(base.parents[1]/'LICENSE').read_text()
+edits[edit(main+SOURCE_ASSET)[0]]=source_stamp()+'\n'
+edits[edit(settings+"SessionKeeper.tsx")[0]]=text('SessionKeeper.tsx')
+edits[edit(settings+"StarPrompt.tsx")[0]]=text("StarPrompt.tsx")
+edits[edit(settings+"Releases.ts")[0]]=text('Releases.ts')
+p,s=edit('src/App.tsx','3d8f6059fe83bc6c41f4952295c711d23a5615c1667cc5ebed410d549241118e')
+s=insert(s,'import { AppState, Platform, StatusBar }','import { SessionKeeper } from "./features/settings/SessionKeeper";\nimport { NavigationBackdrop } from "./features/settings/StarPrompt";\n')
+start=s.index('                <Navigation\n')
+end=s.index('                <Dialog.Host />',start)
+navigation=''.join('  '+line for line in s[start:end].splitlines(True))
+s=s[:start]+'                <NavigationBackdrop>\n'+navigation+'                </NavigationBackdrop>\n'+s[end:]
+edits[p]=insert(s,'      <SplashScreenCoordinator />','      <SessionKeeper />\n')
+p,s=edit(settings+"SettingsRouteScreen.tsx","026f299dd5d1250968bad343544b7ada75c266a88932e93dcd4c483db01c1dd0")
+start=s.index("function ConfiguredSettingsRouteScreen()")
+end=s.index("function LocalSettingsRouteScreen()",start)
+configured=s[start:end]
+configured=insert(configured,"    <SettingsList\n","    <SettingsStarPrompt>\n")
+configured=insert(configured,"  );\n}","    </SettingsStarPrompt>\n")
+edits[p]='import { SettingsStarPrompt } from "./StarPrompt";\n'+s[:start]+configured+s[end:]
 # Only the disposable mobile workspace uses these timings. Keep the normal
 # long-outage ladder, approval prompts and auth/handshake timeouts intact.
 p,s=edit("../../packages/client-runtime/src/state/steadyShells.ts","2a383b1b23c5fb785014e5ffeedd359820e4bcd670f1d2e4a7adb1568ff74f20")
 edits[p]=s.replace("RELEASE_WINDOW_MS = 3_000","RELEASE_WINDOW_MS = 300").replace("TRAILING_WINDOW_MS = 5_000","TRAILING_WINDOW_MS = 750")
 p,s=edit("../../packages/client-runtime/src/connection/supervisor.ts","1cadafcce3d86ba917683b2259e1c319851d159ced17fcd9ef215705dd577092")
+# A healthy remote route can take more than 1.5 s to answer after resume.
+# Leave the fast silent-socket replacement and authentication checks intact.
+s=s.replace('return LONG_RESUME_PROBE_TIMEOUT;', 'return answersQuickly(routeKind) ? QUICK_CONNECTION_PROBE_TIMEOUT : "6 seconds";')
+s=s.replace('const LONG_RESUME_PROBE_TIMEOUT = "1500 millis";','')
 edits[p]=insert(s,"  const ceiling = Math.min(RETRY_MAX_DELAY_MS,", """  if (failureCount === 0) return Math.round(350 + random * 350);
   if (failureCount === 1) return Math.round(900 + random * 900);
 """)
@@ -129,7 +184,7 @@ p,s=edit(features+"home/home-list-options.ts","aa54a3ecb277c6bf8ffa003f13f137715
 edits[p]=s.replace("updateOptions({ selectedEnvironmentId: value });",
     "if (value !== options.selectedEnvironmentId) updateOptions({ selectedEnvironmentId: value, selectedProjectKey: null });")
 p,s=edit(features+"layout/workspace/WorkspaceListHeader.android.tsx","f09080b17748f34de2928685ab719d010cde2bd6c495ca6c708f9eb4b232687a")
-s=insert(s,"  const gt = useGT();","  const projectViewAction = useProjectViewAction();\n")
+s=insert(s.replace('title="T3 Code"','title="agent_weave"'),"  const gt = useGT();","  const projectViewAction = useProjectViewAction();\n")
 edits[p]='import { useProjectViewAction } from "../../home/ProjectViewSwitch";\n'+insert(s,"                  ...props.filter.items,", "                  projectViewAction,\n")
 for key,source in list(edits.items()):
     if key.name in ("HomeScreen.tsx","ThreadNavigationSidebar.tsx"):
@@ -149,6 +204,26 @@ s=insert(s,"        {props.dot ? (", """        {deviceLabel ? (
 """)
 s=insert(s,"  readonly item: ThreadListV2ProjectFolderListItem | ThreadListV2ProjectFolderMoreListItem;", "  readonly devices?: readonly Device[] | undefined;\n")
 edits[p]=insert(s,"      collapsed={input.item.collapsed}", "      devices={input.devices}\n")
+# The chat header uses a separate wordmark and the onboarding screen uses
+# Metro assets. Keep internal deep links, app id and relay names unchanged.
+brand=app/'src/components/weave-logo.png'
+if not brand.exists() or brand.read_bytes()!=icon:brand.write_bytes(icon)
+p,_=edit('src/components/brandAssets.ts','b680d74930bf476fff56c69db42fbf7c0cf158ae6a777fee4f45c99bd10b29f0')
+edits[p]='export const T3_CODE_BRAND_MARK_SOURCE = require("./weave-logo.png");\n'
+p,s=edit('src/components/CompactBrandTitle.tsx','7611dd15cb0f65d440d020a5b9a761813c11ca42ac5468d7c704c96030f0c7a5')
+s=s.replace('import { T3Wordmark } from "./T3Wordmark";','import { Image } from "expo-image";\nimport { T3_CODE_BRAND_MARK_SOURCE } from "./brandAssets";')
+s=s.replace('<T3Wordmark colorClassName="accent-icon" height={Math.round(15 * scale)} />',
+            '<Image source={T3_CODE_BRAND_MARK_SOURCE} style={{width:26*scale,height:26*scale,borderRadius:6*scale}} />')
+s=s.replace('WORDMARK_SUFFIX = "Code"','WORDMARK_SUFFIX = "agent_weave"').replace('fontSize: 21 * scale','fontSize: 17 * scale')
+edits[p]=s.replace('T3 Code, Threads','agent_weave, Threads').replace('resolveMobileStageLabel(Constants.expoConfig?.extra?.appVariant)','Platform.OS === "android" ? null : resolveMobileStageLabel(Constants.expoConfig?.extra?.appVariant)')
+for file,digest in [
+    ('src/components/BrandMark.tsx','90cc49f15b5b2eff89465e2b177475b1ec0b92b602fe6be7579a47a084ff6aad'),
+    ('src/features/home/HomeRouteScreen.tsx','98ea786566f202c02e610aa39a40b5990aa78438e00b6d157a748f4f135ee318'),
+    ('src/features/layout/workspace/ListSearchToolbar.android.tsx','1053500c2abe8a5e59981f96104082e800abaa3417df5ac1a1606aca3fe48efc'),
+    ('src/features/layout/workspace/WorkspaceRootScreen.tsx','9d95ae2106a7078c18490011ba73044aa55094d43b8d50b4d7ac1ea9d7f41413'),
+]:
+    p,s=edit(file,digest)
+    edits[p]=s.replace("T3 Code","agent_weave")
 stage_assets(app)
 for p,s in edits.items():
     p.parent.mkdir(parents=True,exist_ok=True)

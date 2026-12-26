@@ -56,3 +56,46 @@ jobs:
         with:
           pattern: digest-*
       - run: cmp digest-ubuntu-latest/native.json digest-windows-latest/native.json
+  publish-source:
+    name: Publish verified stable source
+    if: github.repository == 'E-blueee/agent-weave' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare both desktop source archives on a stable version change
+        id: prepare
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git cat-file -e "$BEFORE^{commit}"
+          if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- VERSION; then exit 0; fi
+          python3 -B tools/release_source.py "$RUNNER_TEMP/source"
+      - name: Verify draft assets before publication
+        if: steps.prepare.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.prepare.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          check_head() {
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+            if git show-ref --verify --quiet "refs/tags/$TAG"; then return 1; fi
+            refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq '.[] | .ref')
+            if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then return 1; fi
+          }
+          check_head
+          dist="$RUNNER_TEMP/source"
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Agent Weave $TAG" \
+            --notes-file "$dist/notes.md" "$dist"/*.zip "$dist"/*.tar.gz "$dist/SHA256SUMS"
+          gh release download "$TAG" --dir "$RUNNER_TEMP/verify" --pattern 'Agent-Weave-*'
+          (cd "$RUNNER_TEMP/verify" && sha256sum --check "$dist/SHA256SUMS")
+          check_head
+          gh release edit "$TAG" --draft=false

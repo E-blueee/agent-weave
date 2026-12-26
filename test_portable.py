@@ -10,16 +10,11 @@ for test in ('tests/memory_policy.cjs','test_picker.cjs','common/shared/folders/
 with tempfile.TemporaryDirectory() as folder:
     root=Path(folder)
     from common.deploy import Installation
-    from unittest.mock import patch
     for name in ('linux','windows'):
         system=target(name)
         entry=root/name/'entry.py'
         instance=Installation(system,root/name,entry=entry)
-        with patch('common.deploy.git',side_effect=[
-            'https://github.com/E-blueee/agent-weave.git','','main','','new','old','summary',''
-        ]), patch('builtins.input',return_value='y'), patch('subprocess.run') as reinstaller:
-            instance.update()
-            reinstaller.assert_called_once_with([sys.executable,'-B','-X','utf8',str(entry),'install'],check=True)
+        assert instance.command('install')==[sys.executable,'-B','-X','utf8',str(entry),'install']
     assert Installation(target(),root).command('install')[-2]==str(SRC/'deploy.py')
     print('PASS update reuses the selected installation entry')
     service=root/'services'

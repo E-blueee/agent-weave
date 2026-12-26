@@ -1,6 +1,7 @@
 """Stage the offline slide worker from the pinned T3 0.1.15 Linux distribution."""
 
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -97,7 +98,12 @@ def stage_assets(app):
     finally:
         sys.path.pop(0)
 
-    path = Path.home()/".agent-weave-desktop/upstream-0.1.15/resources/app.asar"
+    upstream = Path.home()/".local/opt/agent-weave/upstream-0.1.15"
+    if os.environ.get("AW_ANDROID_UPSTREAM"):
+        upstream = Path(os.environ["AW_ANDROID_UPSTREAM"]).expanduser()
+    elif not upstream.is_dir():
+        upstream = Path.home()/".agent-weave-desktop/upstream-0.1.15"
+    path = upstream/"resources/app.asar"
     if digest(path) != ARCHIVES["app.asar"]:
         raise ValueError("Expected the original verified T3 Code 0.1.15 app.asar")
     archive = Archive(path)

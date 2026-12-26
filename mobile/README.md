@@ -1,10 +1,25 @@
-# Android 预览版源码 2.5.0-p10
+# Agent Weave Android
 
-[本版改动](#android-250-p10--与原版整合)
+[下载签名 APK / Download APK](https://github.com/E-blueee/agent-weave/releases) · [Build and release guide](android/README.md)
 
-- 公开渠道提供 Android 源码，版本记录在 `versions.json` 的 `androidSource` 中。源码测试独立于 APK 发布。`versions.json` 的 `android` 为 `null` 时，电脑端 `sync-mobile` 会拒绝分发；审阅并配置发布信息后，配对电脑才能分发安装包。
-- 使用 arm64 Android。包名为 `com.t3tools.t3code.preview`，与官方正式包分开。已有预览版无需卸载，换签名的构建无法直接覆盖。
-- 配置新设备时请使用 T3 原有配对流程。手机端源码位于本目录，根目录的电脑端补丁提供额度、只读实验视图和安装包分发接口。签名密钥、主机配置与用户数据均单独保管。
+## 安装与更新
+
+- ARM64 Android，应用名 `agent_weave`，包名 `com.t3tools.t3code.preview`。在 GitHub Releases 选择最新正式版的 `agent_weave-…-arm64.apk`。升级时直接覆盖安装以保留配对，签名不同的包不能覆盖。
+- p11 起进入「设置 → 关于 → 手机端更新 → 检查更新」。手机直接读取 GitHub 的最近 100 个 Release，选择构建号最高的正式 Android 包。无需登录 GitHub 或连接电脑。p10 及以前只会询问配对电脑，请先从 GitHub 手动覆盖升级一次。
+- 后续即使显示版本从 `2.5.0-p14` 变为 `0.3.0`，仍按构建号递增升级。例如更新页显示 `0.3.0-p15`，安装后「关于」显示 `0.3.0`。预发布版需手动安装。
+- 下载支持断点续传，校验大小、SHA-256、包名、版本递增及签名。首次安装可能需要允许当前应用安装 APK，返回后点「安装更新」，由系统请求确认。
+- 访问电脑资源仍需配对。开启「后台保持连接」后，连接期间会显示常驻通知。设备断网、系统休眠或应用被强制停止时仍可能断线。
+- p14 在登录后的设置首页显示可选的 GitHub Star 提示，每版最多一次，5 秒自动关闭。Android 12 及以上同时虚化标题、列表与导航栏。选择「不再提醒」会跨版本生效，仍可在「关于」中手动访问项目。
+
+## Install and update
+
+Install the latest signed ARM64 APK from GitHub Releases over the existing app to keep your pairings. On p11 and later use **Settings → About → Android updates → Check for updates**. For p10 and earlier, upgrade manually once. Updates require access to GitHub but no account or paired desktop. Access to desktop resources still requires pairing. The optional Star prompt appears only on the signed-in Settings page.
+
+Updates follow the Android build number. For example, p14 can discover a stable build labeled `0.3.0-p15` and show `0.3.0` in About after installation. Prereleases require manual installation.
+
+**Source history** · The p11, p12 and p14 APKs shipped before their source was integrated here. Their original release tags point to older source snapshots. This directory contains the p14 implementation and updated build tools. Subsequent releases must identify the public source commit in the signed APK.
+
+**历史标签** · p11、p12、p14 安装包早于本次源码整合发布，旧标签的源代码快照仍是旧版。这里保留 p14 功能及更新后的构建工具。后续发布会在签名包中记录公开源码提交。
 
 ## 手机端 Agent 剩余额度
 
@@ -44,26 +59,13 @@ python3 -B mobile/shared/apply.py /path/to/disposable-t3-source
 node mobile/android/test_project_view.cjs /path/to/node_modules/typescript
 ~~~
 
-## Android 预览版更新
+## 旧版兼容
 
-首个支持检查更新的版本需要手动覆盖安装。电脑端重启一次加载补丁后，手机选择「设置 → 关于 → 手机端更新」，选择已配对且有诊断读取权限的电脑，点击「检查更新」。发现新版时点「下载并安装」。首次安装需要 Android 对当前应用授予安装权限，回到应用再点「安装更新」，最终安装由系统确认。
-
-- 复用经过身份验证的原有连接。电脑从启动器指定的私有目录提供当前版本元数据与 192 KiB 分块。文件名由服务端选择，不接受客户端文件路径。不启动公开下载服务。无需 GitHub 凭据。
-- 手机仅在点击后请求数据。下载被取消、版本发生变化或文件损坏时可重新检查。校验解压大小、APK SHA-256、包名、版本号与本机签名，拒绝降级。桌面程序只需首次重启，之后发布新的安装包时可保持运行。
-- 仅适用于预览包。与官方渠道更新相互独立。Clerk 的 HTTPS 外部登录优先选择 Chrome，无法调起时退回默认浏览器。遇到频繁请求提示时建议暂停 30 秒，服务端实际等待时间可能更长。无自动重试。
-
-使用一次性 T3 Code v0.1.15 源码副本，按上游要求安装工作区依赖并配置预览渠道。确认 Expo 配置的包名为 `com.t3tools.t3code.preview`，关闭 Expo OTA 更新。在 `apps/mobile` 运行 Android prebuild 后，仅在生成的 `android/app/build.gradle` 的 release 块内将 `signingConfig signingConfigs.debug` 替换为 `// Offline signing after assembly`。在 Linux 构建机准备已校验的原版 T3 Code 0.1.15 至 `~/.agent-weave-desktop/upstream-0.1.15`，然后依次应用两层补丁。每次新发版要提高 apply_android.py 中的 versionCode 和 versionName，使用现有签名生成 arm64 APK。发布脚本使用可信的上版 APK 校验证书，在指定的发布目录生成单文件 ZIP。将最后一个参数设为本机安装所用的 mobile-update 目录。
-
-~~~sh
-python3 mobile/shared/apply.py /path/to/disposable-t3-source
-python3 mobile/android/apply_android.py /path/to/disposable-t3-source
-# 完成离线构建并签名后运行
-python3 mobile/android/publish.py NEW.apk PREVIOUS.apk /path/to/android-sdk/build-tools/37.0.0 ~/.agent-weave-desktop/mobile-update
-~~~
+p10 及以前的桌面分发协议、`publish.py` 和分块传输测试仅为兼容旧客户端保留。新版下载与发布步骤见 [Android 构建说明](android/README.md)。版本记录在根目录 `versions.json` 的 `androidSource` 中，`android` 为旧电脑分发项。
 
 ## Android 2.5.0-p7
 
-当前安装版本决定下载行为。p6 支持暂停、最多五次失败重试及同一电脑同一安装包的断点续传。从 p7 开始最多预取三个分块，按原顺序写入。读取失败时退回单块传输，成功后逐步恢复并行。签名、摘要、软件包和版本校验保留。
+旧版电脑分发路径中，p6 支持暂停、最多五次失败重试及同一电脑同一安装包的断点续传。从 p7 开始最多预取三个分块，按原顺序写入。读取失败时退回单块传输，成功后逐步恢复并行。签名、摘要、软件包和版本校验保留。
 
 重连初期缩短前两次短暂故障后的等待，持续故障维持原有退避。点选处于重试等待的设备可以提前重试，四秒内重复点按只触发一次。处于审批、已连接或被禁用的设备不会被该动作强制重连。多台设备同时恢复时，项目列表首次合并等待窗口调为 300 毫秒，补齐窗口调为 750 毫秒。实际建连仍取决于网络和设备状态。
 
@@ -88,6 +90,6 @@ python3 mobile/android/publish.py NEW.apk PREVIOUS.apk /path/to/android-sdk/buil
 
 - 在「用量 → 限制」下拉，原版照常刷新，定制面板同时重读电脑快照和展开的监控。额度快照按设备展示，不能与下方原生账号额度相加。切去聊天等其他标签后停止定时刷新，返回时保留展开状态。
 - 在聊天首页再次点击当前电脑可尝试重连，保留已选项目。换到另一台电脑才清空项目筛选。项目视图中「工作中」分区开关显示为不可用，切回列表会恢复先前的设置。
-- 「关于」统一显示 Android 实际安装的版本号。预览版仍通过配对电脑更新，PPTX 识别复用原版 Office 分类，并兼容被误标为 ZIP 的幻灯片。
+- 「关于」统一显示 Android 实际安装的版本号。当时的 p10 通过配对电脑更新，PPTX 识别复用原版 Office 分类，并兼容被误标为 ZIP 的幻灯片。
 - 在「设置 → 环境」中，单台电脑重试时间无效时仅略过该时间，保留其他电脑和故障详情。
 - 增量构建已跟踪共享连接逻辑和协议源码。修改这些文件后应确认 Gradle 重新执行 `createBundleReleaseJsAndAssets`，再校验安装包。

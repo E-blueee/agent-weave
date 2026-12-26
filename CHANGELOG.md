@@ -1,5 +1,12 @@
 # Changes
 
+## 0.3.0-dev.1
+
+- 桌面端从同一公开仓库获取更新。开发版跟随 dev，正式版跟随 main。两个平台各自保留上一构建。
+- Windows 窗口使用 Agent Weave 图标。Android p14 源码纳入共同维护，手机直接从 GitHub Releases 获取签名包。
+- Desktop updates follow dev or main in one repository. Each host can roll back independently. Windows uses the Agent Weave window icon.
+- Integrate the Android p14 feature set, including GitHub updates, background connections and the signed-in Settings prompt.
+
 ## 0.2.0-beta.9
 
 - Check for desktop updates in Settings → About, read the release notes, stage the next launch or roll back to the previous build. Updates are fast-forward only from the `main` branch of this repository.
