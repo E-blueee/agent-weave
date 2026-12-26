@@ -52,6 +52,8 @@ def check_outline(server, root):
                      'text-wrap-CIvzGyoZ','type-Lkwr4x1c','useEnvironmentSpeechInput-BvY94hr_',
                      'useFileMetadata-KOjhM_B3','zh-DBzoIcac'):
             (folder/(name+'.js')).write_bytes(server.read(bundle.PREFIX+name+'.js'))
+        subprocess.run(['node','tests/thread_order.cjs',str(folder)], input=server.read(bundle.PREFIX+'main-BhaM5q58.js'),
+                       cwd=ROOT, check=True, timeout=30)
         subprocess.run(['node','tests/outline.cjs',str(folder)], cwd=ROOT, check=True, timeout=30)
         for mode in ('fresh','respect','on'):
             subprocess.run(['node','tests/math.cjs',str(folder),mode], cwd=ROOT, check=True, timeout=30)
