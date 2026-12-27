@@ -1,5 +1,10 @@
 # Changes
 
+## Android 0.3.2 p18
+
+- 为每个构建号使用独立的安装地址，减少系统安装器误认旧包的风险。启动后按实际安装版本回收应用内更新包，保留待安装的新版、断点续传文件和浏览器下载。
+- Each build gets a distinct installer URI. On launch, the app removes installed APKs from its update cache and preserves newer packages, partial transfers and browser downloads.
+
 ## Android 0.3.1 p17
 
 - 取消开屏图标和淡出动画。主题就绪后直接显示界面，无需等待对话列表加载完成。保留桌面、快捷方式及应用内的蜘蛛图标。
