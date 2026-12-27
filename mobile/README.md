@@ -5,9 +5,10 @@
 ## 安装与更新
 
 - ARM64 Android，应用名 `AgentWeave`，包名 `com.t3tools.t3code.preview`。在 GitHub Releases 选择最新正式版的 `agent_weave-…-arm64.apk`。升级时直接覆盖安装以保留配对，签名不同的包不能覆盖。
-- 可直接覆盖升级到 [0.3.2-p18](https://github.com/E-blueee/agent-weave/releases/tag/android-0.3.2-p18)。若旧版内更新时系统提示已安装相同版本，请用浏览器下载该版本的 APK 后打开，无需卸载。p18 启动时会清理应用缓存中已安装的包，保留待装新版和断点续传文件。浏览器下载的文件由你管理。
+- 可直接覆盖升级到 [0.3.3-p19](https://github.com/E-blueee/agent-weave/releases/tag/android-0.3.3-p19)。若旧版内更新时系统提示已安装相同版本，请用浏览器下载该版本的 APK 后打开，无需卸载。p18 起，启动时会清理应用缓存中已安装的包，保留待装新版和断点续传文件。浏览器下载的文件由你管理。
 - p11 起进入「设置 → 关于 → 手机端更新 → 检查更新」。手机直接读取 GitHub 的最近 100 个 Release，选择构建号最高的正式 Android 包。无需登录 GitHub 或连接电脑。p10 及以前只会询问配对电脑，请先从 GitHub 手动覆盖升级一次。
 - 后续即使显示版本从 `2.5.0-p14` 变为 `0.3.0`，仍按构建号递增升级。例如更新页显示 `0.3.0-p15`，安装后「关于」显示 `0.3.0`。预发布版需手动安装。
+- 升级到 p19 仍需下载一次整包。此后若有匹配补丁，应用会优先下载增量包，用手机上已安装的 APK 合成完整安装包，无需保留历史下载。跨版本或补丁不可用时会自动下载整包，流量受限时可点「停止」。手动安装只需下载 `.apk`，无需打开 `.awd`。
 - 下载支持断点续传，校验大小、SHA-256、包名、版本递增及签名。首次安装可能需要允许当前应用安装 APK，返回后点「安装更新」，由系统请求确认。
 - 访问电脑资源仍需配对。开启「后台保持连接」后，连接期间会显示常驻通知。设备断网、系统休眠或应用被强制停止时仍可能断线。
 - p14 在登录后的设置首页显示可选的 GitHub Star 提示，每版最多一次，5 秒自动关闭。Android 12 及以上同时虚化标题、列表与导航栏。选择「不再提醒」会跨版本生效，仍可在「关于」中手动访问项目。
@@ -16,7 +17,9 @@
 
 Install the latest signed ARM64 APK from GitHub Releases over the existing app to keep your pairings. On p11 and later use **Settings → About → Android updates → Check for updates**. For p10 and earlier, upgrade manually once. Updates require access to GitHub but no account or paired desktop. Access to desktop resources still requires pairing. The optional Star prompt appears only on the signed-in Settings page.
 
-Install [0.3.2-p18](https://github.com/E-blueee/agent-weave/releases/tag/android-0.3.2-p18) over the existing app. If the installer reports the same version when updating from an older build, download the APK in a browser and open it. On launch, p18 removes installed packages from its private cache and preserves pending upgrades, resumable transfers and browser downloads. Updates follow the Android build number. For example, p14 can discover a stable build labeled `0.3.0-p15` and show `0.3.0` in About after installation. Prereleases require manual installation.
+Install [0.3.3-p19](https://github.com/E-blueee/agent-weave/releases/tag/android-0.3.3-p19) over the existing app. If the installer reports the same version when updating from an older build, download the APK in a browser and open it. Since p18, the app removes installed packages from its private cache and preserves pending upgrades, resumable transfers and browser downloads. Updates follow the Android build number. For example, p14 can discover a stable build labeled `0.3.0-p15` and show `0.3.0` in About after installation. Prereleases require manual installation.
+
+Upgrading to p19 requires one full download. Later, a matching patch can rebuild the signed APK from the installed app. You can delete previous downloads. Missing or invalid patches fall back to the full download. Tap Stop to pause. For manual installs choose the `.apk` file and ignore `.awd`.
 
 **Source history** · The p11, p12 and p14 APKs shipped before their source was integrated here. Their original release tags point to older source snapshots. This directory contains the p14 implementation and updated build tools. Subsequent releases must identify the public source commit in the signed APK.
 

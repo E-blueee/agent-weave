@@ -1,5 +1,10 @@
 # Changes
 
+## Android 0.3.3 p19
+
+- 手机端从 p19 开始支持增量更新。升级到 p19 需要完整 APK。之后有匹配补丁时，用已安装的应用还原新版，再校验摘要、包名、构建号和签名。补丁不可用时自动下载整包，手动停止会保留下载进度。
+- Upgrade to p19 with the full APK. Subsequent updates can use a matching patch. The app verifies the reconstructed APK and automatically falls back to the full download when necessary. Pausing preserves the transfer.
+
 ## Android 0.3.2 p18
 
 - 为每个构建号使用独立的安装地址，减少系统安装器误认旧包的风险。启动后按实际安装版本回收应用内更新包，保留待安装的新版、断点续传文件和浏览器下载。

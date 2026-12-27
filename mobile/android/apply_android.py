@@ -63,7 +63,7 @@ edits[p]=insert(s,'  </application>','''    <provider android:name="androidx.cor
 edits[edit(main+'res/xml/personal_updates.xml')[0]]='<paths><cache-path name="updates" path="personal-update/"/></paths>\n'
 p,s=edit(kt+'MainApplication.kt','cc1c9e5cef2079929a0240f395ab7062f29e3f4f08786c978c531a2791e73479')
 edits[p]=insert(s,'          // Packages that cannot','          add(PersonalPackage())\n')
-for name in ['SessionService.kt','TpBrowser.kt','PersonalUpdater.kt','DeckManager.kt','DeckView.java']:edits[edit(kt+name)[0]]=text(name)
+for name in ['SessionService.kt','TpBrowser.kt','PersonalUpdater.kt','ApkDelta.kt','DeckManager.kt','DeckView.java']:edits[edit(kt+name)[0]]=text(name)
 from pptx_routes import apply_routes
 from pptx_assets import stage_assets
 apply_routes(edit,edits)

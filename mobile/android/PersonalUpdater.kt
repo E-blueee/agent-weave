@@ -16,17 +16,24 @@ import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.*
 import com.facebook.react.uimanager.ViewManager
 import java.io.File
-import java.security.MessageDigest
 
 // FileProvider derives the install URI from this path. Never hand two
 // different builds to the system installer under the same URI.
 internal class UpdateFiles(private val dir: File, private val legacyBuild: (File) -> Long?) {
   private val apkName = Regex("""agent_weave-p([1-9][0-9]{0,8})[.]apk""")
   val partial = File(dir, "partial")
+  val marker = File(dir, "digest")
+  val patch = File(dir, "delta.partial")
+  val patchMarker = File(dir, "delta.digest")
+  val rebuilt = File(dir, "reconstructed.tmp")
+  fun clearPatch() {
+    patch.delete()
+    patchMarker.delete()
+  }
   fun ready(build: Int) = File(dir, "agent_weave-p$build.apk")
 
-  fun publishVerified(build: Int) {
-    check(partial.renameTo(ready(build)))
+  fun publishVerified(build: Int, source: File = partial) {
+    check(source.renameTo(ready(build)))
     removeThrough(build.toLong() - 1)
   }
 
@@ -63,8 +70,6 @@ class PersonalUpdater(private val ctx: ReactApplicationContext) : ReactContextBa
     pm.getPackageArchiveInfo(apk.absolutePath, 0)
       ?.takeIf { it.packageName == ctx.packageName }?.let { version(it) }
   }
-  private val partial = files.partial
-  private val maxSize = 240L * 1024 * 1024
   private val pm get() = ctx.packageManager
   private val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
   private fun version(info: PackageInfo) = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
@@ -91,6 +96,7 @@ class PersonalUpdater(private val ctx: ReactApplicationContext) : ReactContextBa
   init {
     worker.execute {
       try {
+        files.rebuilt.delete()
         files.removeThrough(version(pm.getPackageInfo(ctx.packageName, 0)))
       } catch (_: PackageManager.NameNotFoundException) {
         // Leave all files intact if the installed package cannot be identified.
@@ -111,7 +117,20 @@ class PersonalUpdater(private val ctx: ReactApplicationContext) : ReactContextBa
     ctx.getJSModule(com.facebook.react.modules.core.DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
       .emit("WeaveDownload",(n*100/total).toInt())
   }
-  private fun transfer(url: String, total: Long) {
+  private fun phase(name: String) {
+    ctx.getJSModule(com.facebook.react.modules.core.DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+      .emit("WeaveUpdatePhase",name)
+  }
+  private fun transfer(url: String, partial: File, total: Long) {
+    for (attempt in 0..2) {
+      try { transferOnce(url, partial, total); return }
+      catch (e: IOException) {
+        if (cancelled || attempt == 2) throw e
+        Thread.sleep(1000L shl attempt)
+      }
+    }
+  }
+  private fun transferOnce(url: String, partial: File, total: Long) {
     val offset = partial.length()
     if (offset == total) return
     var target = URL(url)
@@ -157,47 +176,31 @@ class PersonalUpdater(private val ctx: ReactApplicationContext) : ReactContextBa
     }
     error("Too many redirects")
   }
-  @ReactMethod fun download(version: String, build: Int, size: Int, digest: String, p: Promise) {
+  private fun patchInfo(map: ReadableMap?): DeltaAsset? {
+    if (map == null) return null
+    return try {
+      DeltaAsset(map.getInt("fromBuild"), checkNotNull(map.getString("fromDigest")),
+                 map.getInt("size"), checkNotNull(map.getString("digest")))
+    } catch (_: RuntimeException) { null }
+  }
+  @ReactMethod fun download(version: String, build: Int, size: Int, digest: String, delta: ReadableMap?, p: Promise) {
     if (!busy.compareAndSet(false,true)) { p.reject("BUSY","Download in progress");return }
     cancelled=false
+    val patch = patchInfo(delta)
     worker.execute {
       try {
-        require(version.matches(Regex("""[0-9]+[.][0-9]+[.][0-9]+-p$build""")))
-        require(digest.matches(Regex("[a-f0-9]{64}")) && size in 1..maxSize.toInt())
-        val url="https://github.com/E-blueee/agent-weave/releases/download/android-$version/agent_weave-$version-arm64.apk"
-        dir.mkdirs()
-        val marker=File(dir,"digest")
-        if (!marker.isFile || marker.readText()!=digest || partial.length()>size) {
-          check(!partial.exists() || partial.delete())
-          marker.writeText(digest)
-        }
-        for(attempt in 0..2) {
-          try { transfer(url,size.toLong());break }
-          catch(e: IOException) {
-            if (cancelled || attempt==2) throw e
-            Thread.sleep(1000L shl attempt)
-          }
-        }
-        checkRunning()
-        val hash=MessageDigest.getInstance("SHA-256")
-        partial.inputStream().use { input ->
-          val buf=ByteArray(65536)
-          while(true) {
-            val n=input.read(buf)
-            if(n<0) break
-            hash.update(buf,0,n)
-          }
-        }
-        check(hash.digest().joinToString("") { "%02x".format(it) }==digest)
-        verify(partial,build)
-        checkRunning()
-        files.publishVerified(build)
-        marker.delete()
+        val target = UpdateTarget(version, build, size, digest)
+        val installed = version(pm.getPackageInfo(ctx.packageName, 0))
+        require(installed in 1L until build.toLong())
+        val app = ctx.applicationInfo
+        val base = if (app.splitSourceDirs.isNullOrEmpty()) app.sourceDir?.let { File(it) } else null
+        check(dir.isDirectory || dir.mkdirs())
+        ApkUpdate(files, ::checkRunning, ::phase, ::transfer, ::verify)
+          .prepare(target, installed.toInt(), base, patch)
         p.resolve(true)
       } catch (_: IOException) {
         p.reject(if(cancelled) "PAUSED" else "NETWORK","Download interrupted")
       } catch (_: Exception) {
-        partial.delete()
         p.reject("INVALID","Invalid update")
       } finally { busy.set(false) }
     }

@@ -34,9 +34,17 @@ def publication(root, version, wire, branch):
     tag, preview = 'android-' + wire, branch == 'dev'
     apk = root/f'agent_weave-{wire}-arm64.apk'
     checksum = apk.with_suffix('.apk.sha256')
-    with zipfile.ZipFile(apk, 'w') as z:
-        z.writestr(release.SOURCE_ASSET, revision)
-        z.writestr('assets/agent-weave-LICENSE.txt', 'fixture')
+    old = root/'previous.apk'
+    for path, stamp in ((old, other), (apk, revision)):
+        with zipfile.ZipFile(path, 'w') as z:
+            z.writestr('assets/common.bin', bytes(range(256))*256)
+            z.writestr(release.SOURCE_ASSET, stamp)
+            z.writestr('assets/agent-weave-LICENSE.txt', 'fixture')
+    base_digest = hashlib.sha256(old.read_bytes()).hexdigest()
+    delta = root/f'agent_weave-{wire}-arm64-from-p14-{base_digest}.awd'
+    unrelated = root/f'agent_weave-{wire}-arm64-from-p13-{base_digest}.awd'
+    unrelated.write_bytes(b'unrelated')
+    files = [apk, checksum] if preview else [apk, checksum, delta]
     sig = 'Signer #1 certificate SHA-256 digest: ' + 'c'*64
     previous = badging('2.5.0-p14', 14, 'agent_weave')
     with patch.object(publish, 'bt', root, create=True), \
@@ -51,6 +59,8 @@ def publication(root, version, wire, branch):
             rejected(release.check, apk, root/'previous.apk', root, spec)
 
     # Exercise verification, tagging, draft checks and publishing without invoking gh.
+    fault = None
+
     def fake(*args):
         if args[0] == root/'apksigner':
             return sig
@@ -60,28 +70,73 @@ def publication(root, version, wire, branch):
         if args[1] == 'release':
             assert args[3] == tag
             if args[2] == 'create':
-                assert ('--prerelease' in args) == preview and args[4] == str(apk)
+                assert ('--prerelease' in args) == preview
+                assert args[4:args.index('--draft')] == tuple(map(str, files))
                 assert args[args.index('--title') + 1] == 'AgentWeave Android ' + version
                 return ''
             assert args[2] == 'view'
             return json.dumps(dict(isDraft=True, databaseId=1))
         if args[2] == f'repos/{release.REPO}/commits/{branch}':
+            if fault == 'local':
+                delta.write_bytes(b'swapped')
             return revision
         if args[2] == f'repos/{release.REPO}/git/matching-refs/tags/android-':
             return '[{"ref":"refs/tags/android-2.5.0-p14"}]'
         if args[2:4] == ('--method', 'PATCH'):
+            assert fault is None
             assert 'prerelease='+json.dumps(preview) in args
             return 'offline'
         assert args[2] == f'repos/{release.REPO}/releases/1'
         assets = [dict(name=p.name, state='uploaded', size=p.stat().st_size,
-                       digest='sha256:'+hashlib.sha256(p.read_bytes()).hexdigest()) for p in (apk, checksum)]
+                       digest='sha256:'+hashlib.sha256(p.read_bytes()).hexdigest()) for p in files]
+        if fault == 'missing':
+            assets.pop()
+        elif fault == 'duplicate':
+            assets.append(assets[-1])
+        elif fault:
+            assets[-1][fault] = {'digest': 'sha256:'+'0'*64, 'size': 0, 'state': 'new'}[fault]
         return json.dumps(dict(draft=True, prerelease=preview, tag_name=tag, target_commitish=revision, assets=assets))
 
-    argv = ['release.py', str(apk), 'previous.apk', str(root), '--publish', '--notes', str(root/'versions.json')]
+    argv = ['release.py', str(apk), str(old), str(root)]
     with patch.object(sys, 'argv', argv), patch.object(release, 'source_stamp', return_value=revision), \
+            patch.object(release.delta, 'create', wraps=release.delta.create) as create, \
             patch.object(release, 'output', side_effect=fake) as calls, patch('builtins.print'):
         release.main()
+        assert all(c.args[0] != 'gh' for c in calls.call_args_list)
+        assert checksum.read_bytes() == f'{hashlib.sha256(apk.read_bytes()).hexdigest()}  {apk.name}\n'.encode()
+        assert delta.exists() == (not preview)
+        assert create.call_count == (0 if preview else 1)
+
+        argv.extend(['--publish', '--notes', str(root/'versions.json')])
+        release.main()
         assert calls.call_args.args[2:4] == ('--method', 'PATCH')
+        assert create.call_count == (0 if preview else 1)
+        assert unrelated.read_bytes() == b'unrelated'
+        if preview:
+            return
+
+        for fault in ('missing', 'duplicate', 'digest', 'size', 'state', 'local'):
+            calls.reset_mock()
+            rejected(release.main)
+            if fault == 'local':
+                assert all(c.args[:3] != ('gh', 'release', 'create') for c in calls.call_args_list)
+
+        # A conflicting file left by another build cannot be reused or overwritten.
+        calls.reset_mock()
+        rejected(release.main)
+        assert all(c.args[0] != 'gh' for c in calls.call_args_list)
+        assert delta.read_bytes() == b'swapped' and create.call_count == 1
+
+
+def size_limit(root):
+    old = root/'previous.apk'
+    for size in (79, 80, 81):
+        apk = root/f'limit-{size}.apk'
+        apk.write_bytes(b'x'*100)
+        with patch.object(release.delta, 'create', side_effect=lambda a, b, path: path.write_bytes(b'd'*size)):
+            result = release.prepare_delta(old, 14, apk)
+        assert bool(result) == (size < 80)
+        assert bool(list(root.glob(f'{apk.stem}-*.awd'))) == (size < 80)
 
 
 release.android_spec()  # Check the current repository as well as the fixtures.
@@ -99,6 +154,7 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(release, 'ROOT', Path(tm
     assert release.wire_version(spec) == '2.5.0-p14'
     publication(root, '0.3.0', '0.3.0-p15', 'main')
     publication(root, '0.3.0-dev.1', '0.3.0-dev.1-p15', 'dev')
+    size_limit(root)
 
     apk = root/'demo.apk'
     with zipfile.ZipFile(apk, 'w') as z:
@@ -134,4 +190,4 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(release, 'ROOT', Path(tm
         with zipfile.ZipFile(apk, 'w'):
             pass
         rejected(release.publish_target, apk, tag)
-print('PASS AgentWeave label, Android source, protocol, p14 compatibility, stable and dev releases, monotonic build checks')
+print('PASS AgentWeave label, Android source, protocol, p14 compatibility, stable and dev releases, monotonic builds, verified delta assets')

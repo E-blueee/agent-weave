@@ -1,17 +1,19 @@
 """Validate the signed mobile build and optionally publish a verified GitHub draft."""
 import argparse
-import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import zipfile
 
 REPO = "E-blueee/agent-weave"
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_ASSET = 'assets/agent-weave-source.txt'
 sys.path.insert(0, str(ROOT))
+from mobile.android import delta
 from tools.version import order, require, wire_version
 
 
@@ -82,7 +84,7 @@ def check(apk, previous, tools, spec):
             0 < apk.stat().st_size <= 240*1024**2, 'Unexpected APK')
     signer, code, label, info = inspect(apk)
     old, prior, _, _ = inspect(previous)
-    require(signer == old and prior < code == build and label == version, 'Signer or version mismatch')
+    require(signer == old and 0 < prior < code == build and label == version, 'Signer or version mismatch')
     require("application-label:'AgentWeave'" in info.splitlines() and "native-code: 'arm64-v8a'" in info, 'Unexpected label or ABI')
     with zipfile.ZipFile(apk) as z:
         for name in z.namelist():
@@ -90,7 +92,32 @@ def check(apk, previous, tools, spec):
             data = z.read(name)
             require(not re.search(rb'/(?:home|Users)/[^/\s]{1,64}/\.cache/', data), 'Build path in package')
         require('assets/agent-weave-LICENSE.txt' in z.namelist(), 'Missing license')
-    return hashlib.sha256(apk.read_bytes()).hexdigest()
+    return delta.sha256(apk), prior
+
+
+def prepare_delta(previous, prior, apk):
+    """Only stage a useful, verified delta from this exact previous APK."""
+    path = apk.with_name(f'{apk.stem}-from-p{prior}-{delta.sha256(previous)}.awd')
+    require(not path.is_symlink(), 'Refusing symlink for Android delta')
+    with tempfile.TemporaryDirectory(dir=apk.parent) as tmp:
+        if path.exists():
+            # Only reuse an offline build after replay against both signed APKs.
+            require(path.is_file(), 'Conflicting Android delta file')
+            candidate = path
+            digest = delta.sha256(path)
+            delta.verify(previous, apk, path)
+        else:
+            candidate = Path(tmp)/'patch.awd'
+            delta.create(previous, apk, candidate)
+            digest = delta.sha256(candidate)
+        size = candidate.stat().st_size
+        require(size > 0, 'Empty Android delta')
+        if size * 5 >= apk.stat().st_size * 4:
+            return None
+        if candidate != path:
+            # Link the verified file atomically without overwriting a racing build.
+            os.link(candidate, path)
+    return path, digest
 
 
 def main():
@@ -103,23 +130,33 @@ def main():
     args = parser.parse_args()
     spec = android_spec()
     apk = args.apk
-    sha = check(apk,args.previous,args.tools,spec)
+    sha, prior = check(apk,args.previous,args.tools,spec)
     checksum = apk.with_suffix('.apk.sha256')
     content = f'{sha}  {apk.name}\n'
+    require(not checksum.is_symlink(), 'Refusing symlink for Android checksum')
     if checksum.exists():
         require(checksum.read_text() == content,'Conflicting checksum file')
     else:
         with checksum.open('x', newline='\n') as f:
             f.write(content)
     print(content.strip())
+    tag = 'android-' + wire_version(spec)
+    preview = '-dev.' in tag
+    files = {apk: sha, checksum: delta.sha256(checksum)}
+    if not preview:
+        prepared = prepare_delta(args.previous, prior, apk)
+        if prepared:
+            patch, digest = prepared
+            files[patch] = digest
+            print(f'{digest}  {patch.name} ({patch.stat().st_size} bytes)', file=sys.stderr)
     if not args.publish:
         return
     require(spec['build'] > 14, 'Legacy Android packages cannot be republished')
     require(args.notes and args.notes.is_file(),'Provide public release notes')
-    tag = 'android-' + wire_version(spec)
-    preview = '-dev.' in tag
     base = publish_target(apk, tag)
-    output('gh','release','create',tag,str(apk),str(checksum),'--draft','--target',base,
+    require(all(path.is_file() and not path.is_symlink() and delta.sha256(path) == digest
+                for path, digest in files.items()), 'Release files changed before upload')
+    output('gh','release','create',tag,*map(str,files),'--draft','--target',base,
            *(['--prerelease'] if preview else []),
            '--repo',REPO,'--title','AgentWeave Android '+spec['version'],'--notes-file',args.notes)
     draft = json.loads(output('gh','release','view',tag,'--repo',REPO,'--json','databaseId,isDraft'))
@@ -128,10 +165,9 @@ def main():
     data = json.loads(output('gh','api',endpoint))
     assets = {a['name']:a for a in data['assets']}
     require(data['draft'] and data['prerelease'] is preview and data['tag_name']==tag and data['target_commitish']==base and
-            set(assets)=={apk.name,checksum.name},'Unexpected draft contents')
-    for path in (apk,checksum):
+            len(assets)==len(data['assets']) and set(assets)=={p.name for p in files},'Unexpected draft contents')
+    for path, digest in files.items():
         asset = assets[path.name]
-        digest = sha if path==apk else hashlib.sha256(checksum.read_bytes()).hexdigest()
         require(asset.get('digest')=='sha256:'+digest and asset['state']=='uploaded'
                 and asset['size']==path.stat().st_size,'Remote file verification failed')
     require(publish_target(apk, tag) == base, 'Source changed during upload')

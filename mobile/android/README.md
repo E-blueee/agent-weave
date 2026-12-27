@@ -20,7 +20,7 @@ python3 -B tests/preview.py
 python3 -B mobile/android/release.py /path/to/agent_weave-x.y.z-pN-arm64.apk /path/to/trusted-previous.apk /path/to/android-sdk/build-tools/37.0.0
 ~~~
 
-5. The command verifies the APK against the latest trusted build and produces a SHA-256 file offline. Only for an approved public release, append `--publish --notes /path/to/notes.md` using authenticated GitHub CLI. The signed APK's source marker and clean checkout must match the public branch tip. Stable releases use `main`. Versions containing `-dev.` use `dev` and are marked as prereleases for manual installation. The script checks both uploaded assets before publishing the draft. Verify the anonymous download and digest afterwards.
+5. The command verifies the APK against the latest trusted build and produces a SHA-256 file offline. Only for an approved public release, append `--publish --notes /path/to/notes.md` using authenticated GitHub CLI. The signed APK's source marker and clean checkout must match the public branch tip. Stable releases use `main`. Versions containing `-dev.` use `dev` and are marked as prereleases for manual installation. The script checks every uploaded asset before publishing the draft. Verify the anonymous download and digest afterwards.
 
 The update feed keeps the `-pN` suffix for p11–p14. For example, version `0.3.0` with build 15 uses tag `android-0.3.0-p15` and file `agent_weave-0.3.0-p15-arm64.apk`. A preview with build 16 would use `android-0.3.1-dev.1-p16` and `agent_weave-0.3.1-dev.1-p16-arm64.apk`. Legacy `x.y.z-pN` labels remain valid when N matches the build. Never move a published tag.
 
@@ -34,9 +34,19 @@ Android 显示名为 `AgentWeave`。桌面图标、快捷方式和应用内标�
 
 手机显示 `version`，Android 按 `build` 判断是否升级。正式版和预发布版共用递增的构建号。比如 `0.3.0` 第 15 次构建使用标签 `android-0.3.0-p15` 和文件 `agent_weave-0.3.0-p15-arm64.apk`，保证 p14 可识别。旧版名已有 `-pN` 时不重复追加。
 
-`release.py` 默认只做离线校验并生成摘要。经批准发布时追加 `--publish --notes 发布说明.md`。签名 APK 内记录的提交、本地干净检出和公开分支最新提交必须一致。正式版取 `main`，带 `-dev.` 的版本取 `dev` 并标记为预发布，供手动安装。已有标签不能复用。上传后核对匿名下载与摘要。不要上传密钥、个人配置或用户数据。
+`release.py` 默认离线校验并生成摘要和适用的增量包。经批准发布时追加 `--publish --notes 发布说明.md`。签名 APK 内记录的提交、本地干净检出和公开分支最新提交必须一致。正式版取 `main`，带 `-dev.` 的版本取 `dev` 并标记为预发布，供手动安装。已有标签不能复用。上传后核对匿名下载与摘要。不要上传密钥、个人配置或用户数据。
 
 验收时先取消一次安装，重开应用后再完成升级。每个构建号使用独立的安装地址。应用启动时读取系统已安装的构建号，只清理应用私有 `personal-update` 缓存中可识别的同版及更早的安装包。确认待安装的更高版本、断点续传文件和浏览器下载的文件仍然保留。
+
+## Android delta updates / Android 增量更新
+
+For stable releases supply the last public, signed ARM64 APK as `previous`. The tool creates and replays an AWD1 patch and includes it only below 80% of the full APK size. Keep the full APK and checksum for legacy clients, skipped releases and recovery. The optional asset is named `agent_weave-X.Y.Z-pN-arm64-from-pM-BASESHA256.awd`. The client checks the base APK and patch hashes, then checks the target against the full release asset, package, build and installed signing identity.
+
+AWD1 is a gzip stream with a header (ASCII AWD1, raw SHA-256 of base and target, byte sizes of base and target) and commands. All integers use four bytes, big endian. Byte 1 copies an offset and length from the installed file, byte 2 supplies a length and literal bytes, byte 0 ends the stream. Files are limited to 240 MiB and at most one million operations. Keep this format compatible with p19. Use a new extension for incompatible changes.
+
+正式版的 `previous` 传上一版正式签名 APK。发布工具生成补丁并逐字节回放，体积低于整包 80% 才随整包发布。补丁文件名包含底包构建号和完整 SHA-256。客户端只对匹配的单 APK 安装应用补丁，失败时自动回退整包。用户主动停止则暂停，保留断点。
+
+Run `python3 -B mobile/android/test_delta.py` and `python3 -B mobile/android/test_release.py`. Compile `test_apk_delta.kt` and `test_update_files.kt` alongside the two updater Kotlin files on the mobile classpath. Run `com.t3tools.t3code.preview.Test_apk_deltaKt` first without arguments, then with the previous APK, target APK and AWD1 patch to verify cross-language reconstruction. Only the compiled classes and Kotlin standard library are needed at runtime.
 
 ## Linux build cache maintenance / Linux 构建缓存清理
 
