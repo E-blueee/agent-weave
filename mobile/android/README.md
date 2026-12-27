@@ -24,6 +24,8 @@ python3 -B mobile/android/release.py /path/to/agent_weave-x.y.z-pN-arm64.apk /pa
 
 The update feed keeps the `-pN` suffix for p11–p14. For example, version `0.3.0` with build 15 uses tag `android-0.3.0-p15` and file `agent_weave-0.3.0-p15-arm64.apk`. A preview with build 16 would use `android-0.3.1-dev.1-p16` and `agent_weave-0.3.1-dev.1-p16-arm64.apk`. Legacy `x.y.z-pN` labels remain valid when N matches the build. Never move a published tag.
 
+For upgrade testing, cancel installation once, reopen the app, then finish the upgrade. The app uses a different installer URI per build. At startup it removes only recognized APKs at or below the installed build in its private `personal-update` cache. Verify that newer APKs, partial downloads and browser downloads survive.
+
 ## 安卓构建与发布
 
 Android 显示名为 `AgentWeave`。桌面图标、快捷方式和应用内标志共用 `common/icons/512.png` 近景图，启动时保留透明占位图，淡出时间为零。主题就绪即显示界面，列表缓存随后加载。为兼容旧版覆盖升级，保留原包名、签名和 APK 文件名前缀 `agent_weave-`。
@@ -33,6 +35,8 @@ Android 显示名为 `AgentWeave`。桌面图标、快捷方式和应用内标�
 手机显示 `version`，Android 按 `build` 判断是否升级。正式版和预发布版共用递增的构建号。比如 `0.3.0` 第 15 次构建使用标签 `android-0.3.0-p15` 和文件 `agent_weave-0.3.0-p15-arm64.apk`，保证 p14 可识别。旧版名已有 `-pN` 时不重复追加。
 
 `release.py` 默认只做离线校验并生成摘要。经批准发布时追加 `--publish --notes 发布说明.md`。签名 APK 内记录的提交、本地干净检出和公开分支最新提交必须一致。正式版取 `main`，带 `-dev.` 的版本取 `dev` 并标记为预发布，供手动安装。已有标签不能复用。上传后核对匿名下载与摘要。不要上传密钥、个人配置或用户数据。
+
+验收时先取消一次安装，重开应用后再完成升级。每个构建号使用独立的安装地址。应用启动时读取系统已安装的构建号，只清理应用私有 `personal-update` 缓存中可识别的同版及更早的安装包。确认待安装的更高版本、断点续传文件和浏览器下载的文件仍然保留。
 
 ## Linux build cache maintenance / Linux 构建缓存清理
 

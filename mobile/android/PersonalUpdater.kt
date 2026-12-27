@@ -20,18 +20,31 @@ import java.security.MessageDigest
 
 // FileProvider derives the install URI from this path. Never hand two
 // different builds to the system installer under the same URI.
-internal class UpdateFiles(private val dir: File) {
+internal class UpdateFiles(private val dir: File, private val legacyBuild: (File) -> Long?) {
+  private val apkName = Regex("""agent_weave-p([1-9][0-9]{0,8})[.]apk""")
   val partial = File(dir, "partial")
   fun ready(build: Int) = File(dir, "agent_weave-p$build.apk")
 
   fun publishVerified(build: Int) {
-    val target = ready(build)
-    check(partial.renameTo(target))
-    // Retire only our previous installer caches after a successful replacement.
-    val oldName = Regex("""agent_weave-p[0-9]+[.]apk""")
-    dir.listFiles()?.forEach { file ->
-      if (file != target && (file.name == "update.apk" || oldName.matches(file.name)) && file.isFile) {
-        file.delete()
+    check(partial.renameTo(ready(build)))
+    removeThrough(build.toLong() - 1)
+  }
+
+  // A newer APK can still be waiting for permission or a retry. The legacy
+  // fixed filename carries no version, so only retire it after reading its APK.
+  fun removeThrough(maxBuild: Long) {
+    if (maxBuild < 1) return
+    val entries = try { dir.listFiles() } catch (_: SecurityException) { null }
+    entries?.forEach { file ->
+      try {
+        if (!file.isFile) return@forEach
+        val build = when (file.name) {
+          "update.apk" -> legacyBuild(file)
+          else -> apkName.matchEntire(file.name)?.groupValues?.get(1)?.toLongOrNull()
+        }
+        if (build != null && build in 1L..maxBuild) file.delete()
+      } catch (_: RuntimeException) {
+        // A failed archive read must not invalidate a verified download.
       }
     }
   }
@@ -46,7 +59,10 @@ class PersonalPackage : ReactPackage {
 class PersonalUpdater(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx) {
   override fun getName() = "PersonalUpdater"
   private val dir = File(ctx.cacheDir,"personal-update")
-  private val files = UpdateFiles(dir)
+  private val files = UpdateFiles(dir) { apk ->
+    pm.getPackageArchiveInfo(apk.absolutePath, 0)
+      ?.takeIf { it.packageName == ctx.packageName }?.let { version(it) }
+  }
   private val partial = files.partial
   private val maxSize = 240L * 1024 * 1024
   private val pm get() = ctx.packageManager
@@ -70,6 +86,19 @@ class PersonalUpdater(private val ctx: ReactApplicationContext) : ReactContextBa
   @ReactMethod fun waitForStop(id: String, p: Promise) = SessionService.waitForStop(id,p)
 
   private val worker = Executors.newSingleThreadExecutor()
+  // Opening the installer does not mean the user accepted the update.
+  // On startup use Android's installed build, serialized with downloads.
+  init {
+    worker.execute {
+      try {
+        files.removeThrough(version(pm.getPackageInfo(ctx.packageName, 0)))
+      } catch (_: PackageManager.NameNotFoundException) {
+        // Leave all files intact if the installed package cannot be identified.
+      } catch (_: SecurityException) {
+        // Cleanup is optional when package information is inaccessible.
+      }
+    }
+  }
   private val busy = AtomicBoolean()
   @Volatile private var cancelled = false
   @Volatile private var active: HttpURLConnection? = null
