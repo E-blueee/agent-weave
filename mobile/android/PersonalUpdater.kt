@@ -18,6 +18,24 @@ import com.facebook.react.uimanager.ViewManager
 import java.io.File
 import java.security.MessageDigest
 
+// FileProvider derives the install URI from this path. Never hand two
+// different builds to the system installer under the same URI.
+internal class UpdateFiles(private val dir: File) {
+  val partial = File(dir, "partial")
+  fun ready(build: Int) = File(dir, "agent_weave-p$build.apk")
+
+  fun publishVerified(build: Int) {
+    val target = ready(build)
+    check(partial.renameTo(target))
+    // Retire only our previous installer caches after a successful replacement.
+    val oldName = Regex("""agent_weave-p[0-9]+[.]apk""")
+    dir.listFiles()?.forEach { file ->
+      if (file != target && (file.name == "update.apk" || oldName.matches(file.name)) && file.isFile) {
+        file.delete()
+      }
+    }
+  }
+}
 
 class PersonalPackage : ReactPackage {
   override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> = listOf(PersonalUpdater(context))
@@ -28,8 +46,8 @@ class PersonalPackage : ReactPackage {
 class PersonalUpdater(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx) {
   override fun getName() = "PersonalUpdater"
   private val dir = File(ctx.cacheDir,"personal-update")
-  private val ready = File(dir,"update.apk")
-  private val partial = File(dir,"partial")
+  private val files = UpdateFiles(dir)
+  private val partial = files.partial
   private val maxSize = 240L * 1024 * 1024
   private val pm get() = ctx.packageManager
   private val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
@@ -144,7 +162,7 @@ class PersonalUpdater(private val ctx: ReactApplicationContext) : ReactContextBa
         check(hash.digest().joinToString("") { "%02x".format(it) }==digest)
         verify(partial,build)
         checkRunning()
-        check(partial.renameTo(ready))
+        files.publishVerified(build)
         marker.delete()
         p.resolve(true)
       } catch (_: IOException) {
@@ -156,6 +174,7 @@ class PersonalUpdater(private val ctx: ReactApplicationContext) : ReactContextBa
     }
   }
   @ReactMethod fun install(versionCode: Int, p: Promise) = safely(p) {
+    val ready = files.ready(versionCode)
     verify(ready,versionCode)
     val activity=checkNotNull(ctx.currentActivity)
     if(Build.VERSION.SDK_INT >= 26 && !pm.canRequestPackageInstalls()) {
