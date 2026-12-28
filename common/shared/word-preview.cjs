@@ -1,8 +1,8 @@
 // Only document bytes cross the bridge. No caller-selected paths, URLs or commands.
 ;if (process.platform === 'linux') {
   const {ipcMain} = require('electron')
-  const {spawn} = require('node:child_process')
-  const {existsSync, readdirSync} = require('node:fs')
+  const {spawn, execFile} = require('node:child_process')
+  const {existsSync, readdirSync, readFileSync} = require('node:fs')
   const home = require('node:os').homedir()
   const active = new Map()
 
@@ -22,6 +22,55 @@
     families.flatMap(([names, alternatives]) => names.map(name =>
       '<alias binding="strong">'+family(name)+'<accept>'+
       alternatives.filter(x=>x!==name).map(family).join('')+'</accept></alias>')).join('')+'</fontconfig>'
+
+  // Query the association on each open. Never execute a desktop entry or its arguments.
+  function defaultWriter(kind) {
+    const mime = kind === 'doc' ? 'application/msword' :
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    return new Promise(resolve => {
+      execFile('/usr/bin/xdg-mime',['query','default',mime],{timeout:2500,maxBuffer:4096},(err,out)=>{
+        const id = err ? '' : out.trim().toLowerCase()
+        if (['wps-office-wps.desktop','wps.desktop','kingsoft-wps.desktop'].includes(id)) resolve('wps')
+        else if (['libreoffice-writer.desktop','org.libreoffice.writer.desktop'].includes(id)) resolve('libreoffice')
+        else resolve(null)
+      })
+    })
+  }
+
+  // Do not start the user's GUI or share D-Bus, X11, the profile or networking.
+  function wpsCommand(ext) {
+    const worker = process.resourcesPath+'/weave/services/wps_preview.py'
+    const modules = home+'/.local/share/agent-weave/word-runtime'
+    const config = home+'/.config/Kingsoft/Office.conf'
+    const needed = [worker,modules+'/pywpsrpc/rpcwpsapi.so',config,'/opt/kingsoft/wps-office/office6/wps',
+      '/usr/bin/xvfb-run','/usr/bin/Xvfb','/usr/bin/dbus-run-session','/usr/bin/xauth']
+    if (!needed.every(existsSync)) return
+    let settings
+    try { settings = readFileSync(config,'utf8') } catch { return }
+    const section = settings.split(/^\[6\.0\]\s*$/m)[1]?.split(/^\[/m)[0]
+    const accepted = section?.match(/^common\\AcceptedEULA=true\r?$/m)
+    if (!accepted) return
+    const prefs = '[6.0]\n'+accepted[0]+'\n'
+    const args = ['--die-with-parent','--unshare-all','--new-session','--clearenv',
+      '--ro-bind','/usr','/usr','--symlink','usr/bin','/bin','--symlink','usr/lib','/lib',
+      '--symlink','usr/lib64','/lib64','--proc','/proc','--dev','/dev','--tmpfs','/run',
+      '--size','536870912','--tmpfs','/tmp','--dir','/tmp/home','--dir','/tmp/.X11-unix',
+      '--ro-bind','/opt/kingsoft','/opt/kingsoft','--ro-bind',worker,'/worker.py',
+      '--ro-bind',modules,'/modules','--setenv','PYTHONPATH','/modules',
+      '--file','3','/aw-wps-session','--file','0','/tmp/input.'+ext,
+      '--setenv','LANG','zh_CN.UTF-8','--setenv','HOME','/tmp/home','--setenv','USER','preview',
+      '--setenv','PATH','/usr/bin:/bin','--chdir','/tmp']
+    for (const path of ['/etc/passwd','/etc/group','/etc/fonts','/etc/ld.so.cache','/etc/machine-id','/etc/dbus-1','/etc/X11',
+                        '/etc/alternatives','/etc/localtime'])
+      if (existsSync(path)) args.push('--ro-bind',path,path)
+    for (const dir of ['.local/share/fonts','.fonts'])
+      if (existsSync(home+'/'+dir)) args.push('--ro-bind',home+'/'+dir,'/tmp/home/'+dir)
+    // bwrap consumes fd 0 for --file. Reopen it before RPC starts or WPS can stall.
+    args.push('/bin/sh','-c','"$@" </dev/null >/dev/null && cat input.pdf','--','dbus-run-session','--',
+      'xvfb-run','-a','-s','-dpi 96 -screen 0 1440x960x24 -nolisten tcp',
+      '/usr/bin/python3','-B','-s','/worker.py','/tmp/input.'+ext)
+    return {args,prefs}
+  }
 
   function command(ext) {
     const args = ['--die-with-parent','--unshare-all','--new-session','--clearenv',
@@ -64,9 +113,9 @@
       /^t3code:\/\/app(?:\/|$)/.test(event.senderFrame.url)
   }
   ipcMain.on('aw-word-cancel', (event,id) => {
-    if (trusted(event)) active.get(event.sender.id+':'+id)?.kill('SIGKILL')
+    if (trusted(event)) active.get(event.sender.id+':'+id)?.()
   })
-  ipcMain.handle('aw-word-preview', async (event,id,bytes) => {
+  ipcMain.handle('aw-word-preview', async (event,id,bytes,kind) => {
     if (!trusted(event) || typeof id !== 'string' || id.length > 64 ||
         !(bytes instanceof Uint8Array) || bytes.length > 50*1024*1024) return null
     const header = Buffer.from(bytes.subarray(0,8)).toString('hex')
@@ -74,14 +123,20 @@
       header.startsWith('7b5c727466') ? 'rtf' : null
     if (!ext) return null
     const key = event.sender.id+':'+id
-    const args = command(ext)
-    if (!args || active.has(key) || active.size >= 3) return null
-    const child = spawn('/usr/bin/bwrap',args,{env:{PATH:'/usr/bin:/bin'},
-      stdio:['pipe','pipe','ignore','pipe'],timeout:60000,killSignal:'SIGKILL'})
-    active.set(key,child)
-    const stop = () => child.kill('SIGKILL')
+    if (active.has(key) || active.size >= 3) return null
+    let cancelled = false, child
+    const stop = () => { cancelled = true; child?.kill('SIGKILL') }
+    active.set(key,stop)
     event.sender.once('destroyed',stop)
     try {
+      const preferred = await defaultWriter(kind === 'doc' || kind === 'docx' ? kind : ext)
+      if (cancelled || event.sender.isDestroyed?.() || !trusted(event)) return null
+      const wps = preferred === 'wps' ? wpsCommand(ext) : null
+      const args = wps?.args || command(ext)
+      if (!args) return null
+      const engine = wps ? 'wps' : 'libreoffice'
+      child = spawn('/usr/bin/bwrap',args,{env:{PATH:'/usr/bin:/bin'},
+        stdio:['pipe','pipe','ignore','pipe'],timeout:60000,killSignal:'SIGKILL'})
       return await new Promise(resolve => {
         const chunks = []
         let size = 0
@@ -92,11 +147,11 @@
           else chunks.push(chunk)
         })
         child.on('close',code=>{
-          const pdf = code === 0 && size <= 96*1024*1024 ? Buffer.concat(chunks) : null
-          resolve(pdf?.toString('ascii',0,5) === '%PDF-' ? pdf : null)
+          const pdf = !cancelled && code === 0 && size <= 96*1024*1024 ? Buffer.concat(chunks) : null
+          resolve(pdf?.toString('ascii',0,5) === '%PDF-' ? {pdf,engine,preferred} : null)
         })
         for (const stream of [child.stdin,child.stdio[3],child.stdout]) stream.on('error',stop)
-        child.stdio[3].end(fonts)
+        child.stdio[3].end(wps?.prefs || fonts)
         child.stdin.end(bytes)
       })
     } finally {

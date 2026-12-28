@@ -15,7 +15,7 @@ async function until(fn) {
 async function test(){
   const requests=[],cancelled=[]
   global.awWordPreview=w.awWordPreview={
-    convert:(id,bytes)=>new Promise(resolve=>requests.push({id,bytes,resolve})),
+    convert:(id,bytes,kind)=>new Promise(resolve=>requests.push({id,bytes,kind,resolve})),
     cancel:id=>cancelled.push(id)
   }
   const {l:kind}=await load('filePreview-CRPJcUtX.js')
@@ -34,8 +34,10 @@ async function test(){
   await until(()=>requests.length===2)
   assert.deepEqual(cancelled,[requests[0].id])
   requests[0].resolve(new Uint8Array([1]))
-  requests[1].resolve(new Uint8Array([2]))
+  assert.deepEqual(requests.map(r=>r.kind),['doc','docx'])
+  requests[1].resolve({pdf:new Uint8Array([2]),engine:'wps',preferred:'wps'})
   await until(()=>document.querySelector('output'))
+  assert.match(document.querySelector('[data-aw-word="wps"]').textContent,/WPS/)
   const url=document.querySelector('output').textContent
   assert.deepEqual([...new Uint8Array(await (await fetch(url)).arrayBuffer())],[2])
   assert.equal(Buffer.from(document.querySelector('[data-tdr-office]').tdrReviewBytes).toString(),'docx')

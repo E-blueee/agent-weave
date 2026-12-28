@@ -24,12 +24,12 @@ function awWord(props) {
       const source = await awReadWord(src,controller.signal,50*1024*1024,{sizeBytes})
       if (controller.signal.aborted) return
       pending = true
-      const pdf = await window.awWordPreview.convert(id,new Uint8Array(source))
+      const {pdf,engine,preferred} = await window.awWordPreview.convert(id,new Uint8Array(source),kind) || {}
       pending = false
       if (controller.signal.aborted) return
       if (!pdf?.byteLength) throw Error('conversion')
       url = URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}))
-      setResult({url,source})
+      setResult({url,source,engine,preferred})
     }
     load().catch(error => {
       if (!controller.signal.aborted) setResult({error:true,large:error?.code==='document-too-large'})
@@ -39,19 +39,26 @@ function awWord(props) {
       if (pending) window.awWordPreview.cancel(id)
       if (url) URL.revokeObjectURL(url)
     }
-  },[src,sizeBytes])
+  },[src,sizeBytes,kind])
   const notice = text => l.createElement('div',{className:'m-auto p-4 text-sm text-muted-foreground',role:'status'},text)
+  const status = text => l.createElement('div',{role:'status',className:'shrink-0 px-3 py-1 text-xs text-muted-foreground'},text)
+  const check = en ? 'Check the layout before selecting.' : '框选前请核对分页和字体。'
   if (result?.error) {
-    if (kind === 'docx') return l.createElement(awOriginalOffice,props)
+    if (kind === 'docx') return l.createElement(l.Fragment,null,
+      status((en?'Built-in preview · ':'内置预览 · ')+check),l.createElement(awOriginalOffice,props))
     if (result.large) return notice(en?'DOC preview is limited to 50 MiB.':'DOC 预览上限为 50 MiB。')
-    return notice(en?'Cannot preview DOC. Check LibreOffice Writer and bubblewrap, or save as DOCX in WPS.':
-      '无法预览 DOC。请确认文档未加密且已安装 LibreOffice Writer 和 bubblewrap，或用 WPS 另存为 DOCX。')
+    return notice(en?'Cannot preview DOC. Check the WPS preview adapter or LibreOffice Writer, bubblewrap and document encryption.':
+      '无法预览 DOC。请确认文档未加密，检查 bubblewrap 和 WPS 预览组件或 LibreOffice Writer。')
   }
   const loading = notice(en?'Preparing Word preview…':'正在排版 Word 文档…')
   if (!result) return loading
+  const name = result.engine === 'wps' ? (en?'WPS Writer':'WPS 文字') : 'LibreOffice Writer'
+  const label = result.preferred === result.engine ? (en?'System default · ':'本机默认排版 · ')+name :
+    (en?'Fallback preview · ':'备用预览 · ')+name+' · '+check
   // Anchor edits to the original Word bytes, not the temporary PDF revision.
-  return l.createElement('div',{'data-tdr-office':'',className:'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
+  return l.createElement('div',{'data-tdr-office':'','data-aw-word':result.engine,className:'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
     ref:node=>{if(node) node.tdrReviewBytes=result.source}},
+    status(label),
     l.createElement(l.Suspense,{fallback:loading},
       l.createElement(awWordPdf,{src:result.url,title:props.name,isLocalFile:true})))
 }

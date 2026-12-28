@@ -12,9 +12,13 @@ The new launcher uses `~/.agent-weave-desktop/t3` for T3 data. Sign in locally a
 
 ### Word previews on Linux
 
-The desktop app uses LibreOffice Writer and bubblewrap (with `--size` support) in a temporary, offline sandbox for DOC and DOCX. It prefers the system Writer installation and can also use an existing Codex headless LibreOffice build with a compatible user Freedesktop runtime. Only document bytes are passed in. The viewer displays a temporary PDF and attaches review selections to the original file. Missing SimSun fonts fall back to Song faces such as FZShuSong. Layout and page breaks may differ from the original editor.
+Linux checks the default handler separately for DOC and DOCX. The viewer identifies the engine used. WPS Writer and LibreOffice Writer can render an offline copy to a temporary PDF inside bubblewrap. Selections use the visible page, excerpt and crop, and target the original Word document. Select again if the layout changes. No manual PDF export is required.
 
-Local conversion accepts up to 50 MiB. If the engine is unavailable, the file is too large or conversion fails, DOCX uses the original viewer and DOC shows an actionable error.
+- Both engines need bubblewrap with `--size` and user namespaces. Conversion accepts up to 50 MiB and times out after 60 seconds.
+- For WPS, install Linux WPS Writer in its standard location, xdg-utils, Xvfb, xauth, dbus-run-session, fontconfig and system Python 3 with pip. Complete WPS first-run setup, set Writer as the default for both formats and run [linux/setup-word-preview.sh](../linux/setup-word-preview.sh) as the desktop user. This installs pywpsrpc 2.3.3 in user storage if a matching wheel exists. It leaves file associations and existing WPS sessions alone.
+- When the WPS adapter is missing or the default is unknown, Writer from LibreOffice can provide a labeled fallback. Failed conversion falls back to the built-in DOCX viewer or a DOC error.
+
+Use matching editor versions and fonts across devices. The isolated preview prefers installed fonts and can substitute compatible local faces such as FZShuSong when SimSun is absent. Commercial fonts are not bundled. Fonts, engines and unsaved edits may affect pagination. Check against the original editor for precise review.
 
 ## Memory and history
 

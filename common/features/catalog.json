@@ -10,6 +10,13 @@
     "common/shared/folders",
     "common/shared/reader.js"
   ],
+  "word-preview": [
+    "common/shared/word-preview.cjs",
+    "common/ui/word-preview.js",
+    "linux/wps_preview.py",
+    "linux/setup-word-preview.sh",
+    "tests/word_preview.cjs"
+  ],
   "project-chat": [
     "common/chat"
   ],

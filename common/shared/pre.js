@@ -1,7 +1,7 @@
 if (process.isMainFrame && location.protocol === "t3code:" && location.hostname === "app") {
   if (process.platform === "linux") {
     electron.contextBridge.exposeInMainWorld("awWordPreview", {
-      convert: (id, bytes) => electron.ipcRenderer.invoke("aw-word-preview", id, bytes),
+      convert: (id, bytes, kind) => electron.ipcRenderer.invoke("aw-word-preview", id, bytes, kind),
       cancel: (id) => electron.ipcRenderer.send("aw-word-cancel", id),
     });
   }

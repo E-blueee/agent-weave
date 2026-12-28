@@ -12,9 +12,13 @@
 
 ### Linux 的 Word 预览
 
-桌面端使用本机的 LibreOffice Writer 和 bubblewrap（支持 `--size`）在无网络的临时环境中排版 DOC 和 DOCX。优先使用系统 Writer，也能使用本机已有的 Codex 无界面版 LibreOffice 和兼容的用户级 Freedesktop 运行时。只传入文档内容，临时 PDF 在预览中使用，框选仍关联原始文档。未安装宋体时优先尝试方正书宋等宋体类字体。替代字体和排版引擎可能影响分页，最终版式请在原编辑器核对。
+打开 DOC 或 DOCX 时，Linux 桌面端分别查询这两种格式的系统默认应用。支持 WPS 文字和 LibreOffice Writer。预览上方显示排版引擎。Weave 在离线隔离环境里打开文档副本并生成临时 PDF，无需手动导出。关闭预览后释放临时版面。框选的页码、截图和文字取自当前页面，批注指向原 Word 文件。切换排版后要重新框选。
 
-本地转换上限为 50 MiB。引擎不可用、文件过大或转换失败时，DOCX 回到原预览器，DOC 提示手动另存为 DOCX。
+- 两种引擎均需要支持 `--size` 和用户命名空间的 bubblewrap。转换上限 50 MiB，超时 60 秒。
+- WPS 需要标准路径下的 Linux WPS 文字、xdg-utils、Xvfb、xauth、dbus-run-session、fontconfig 和带 pip 的系统 Python 3。首次使用请先自行完成 WPS 初始设置，将 DOC、DOCX 的默认应用设为 WPS，再以普通用户运行 [linux/setup-word-preview.sh](../linux/setup-word-preview.sh)。脚本只在用户目录安装 pywpsrpc 2.3.3，需有匹配的二进制包。不会更换默认应用或接管已打开的 WPS 窗口。
+- 默认 WPS 组件缺失或未识别默认应用时，若可用则使用 LibreOffice Writer 并标出备用预览。转换失败时 DOCX 显示内置预览，DOC 显示错误。
+
+需跨机对齐时，请统一排版软件版本和所用字体。隔离环境优先使用已安装字体，缺少宋体等字体时会尝试方正书宋等本机兼容字体。不会安装或分发商业字体。不同字体、排版引擎或未保存的更改可能影响断行和分页，精确审阅前请核对原编辑器。
 
 ## 记忆与历史
 

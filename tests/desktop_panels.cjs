@@ -234,6 +234,35 @@ module.exports=async function(w,X,app){
  w.HTMLCanvasElement.prototype.getContext=originalContext;
  console.log('PASS DOCX pinned start, scrollbar scroll, wheel drag, edge auto-scroll and cropped region');
 
+ // Converted Word uses the PDF canvas revision for geometry, but the Word path for edits.
+ const wordFile='D:/示例/测试.doc';
+ app.render(h('div',{id:'review'},h(DocBar,{path:wordFile,thread,key:'doc'}),
+    h('div',{'data-aw-word':'wps','data-tdr-office':''},h('div',{'data-tdr-pdf':''}))));
+ await until(()=>q('[data-aw-word] [data-tdr-pdf]')&&q('.tdr-mode'));
+ const preview=q('[data-tdr-pdf]');
+ q('.tdr-bar').getBoundingClientRect=()=>box(0,40);
+ q('[data-aw-word]').tdrReviewBytes=Uint8Array.of(1,2,3).buffer;
+ preview.tdrPdfVersion=nextVersion;
+ preview.append(pdfPage);
+ w.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},drawImage(){}});
+ q('.tdr-mode').click();
+ dragPdf();assert(q('.tdr-editor').hidden);
+ canvas.tdrPdfVersion=nextVersion;
+ dragPdf();assert.match(q('.tdr-info').textContent,/第 2 页/);
+ q('.tdr-input').value='revise';q('.tdr-input').dispatchEvent(new w.Event('input'));q('.tdr-save').click();
+ q('.tdr-count').click();q('.tdr-check input').click();q('.tdr-count').click();
+ preview.tdrPdfVersion=pdfVersion;
+ q('.tdr-stage').click();
+ await until(()=>q('.tdr-tip').textContent.includes('排版已变化'));
+ assert.equal(sent.length,1);
+ preview.tdrPdfVersion=nextVersion;
+ q('.tdr-stage').click();
+ await until(()=>sent.length===2);
+ assert.equal(sent[1][1],wordFile);
+ assert.match(sent[1][2],/Example/);
+ w.HTMLCanvasElement.prototype.getContext=originalContext;
+ console.log('PASS Word layout revision, stale canvas rejection and source dispatch');
+
  const threadSource=src('ui/ThreadRouteView-30.js');
  const tdrHelpers=eval('(function(){'+threadSource.slice(
    threadSource.indexOf('// Exposed by the real thread composer.'),

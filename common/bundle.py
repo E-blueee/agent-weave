@@ -169,7 +169,7 @@ def copy_services(dest, system):
     common_files = json.loads(src("services.json"))
     adapters = ["host_runtime.py", "locking.py", "qoder_cli.py"]
     if system.NAME == "linux":
-        adapters.append("dock.py")
+        adapters.extend(["dock.py", "wps_preview.py"])
     for folder, files in [(ROOT / "services", common_files), (system.DIR, adapters)]:
         for name in files:
             p = folder / name
