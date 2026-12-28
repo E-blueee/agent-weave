@@ -10,6 +10,12 @@ The installer downloads the pinned release and verifies hashes before patching. 
 
 The new launcher uses `~/.agent-weave-desktop/t3` for T3 data. Sign in locally and try an empty project first. The previous [Linux in-place installer](../weave.py) is kept for existing users. Follow the [original instructions](https://github.com/E-blueee/agent-weave/blob/66698eed0c0806d617758255ad68bd73dcac5cc4/README.md) for that installation and its removal. The new build does not migrate its database or require its systemd unit.
 
+### Word previews on Linux
+
+The desktop app uses LibreOffice Writer and bubblewrap (with `--size` support) in a temporary, offline sandbox for DOC and DOCX. It prefers the system Writer installation and can also use an existing Codex headless LibreOffice build with a compatible user Freedesktop runtime. Only document bytes are passed in. The viewer displays a temporary PDF and attaches review selections to the original file. Missing SimSun fonts fall back to Song faces such as FZShuSong. Layout and page breaks may differ from the original editor.
+
+Local conversion accepts up to 50 MiB. If the engine is unavailable, the file is too large or conversion fails, DOCX uses the original viewer and DOC shows an actionable error.
+
 ## Memory and history
 
 Start with one rule under **Memory**. Recording, automatic injection, cross-project retrieval and CLI polling are off by default. Choose what to enable in settings. The desktop starts the local worker over standard input and output. It does not require a listening port.

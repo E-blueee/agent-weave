@@ -60,7 +60,7 @@ class Archive:
 def desktop(a, system, desktop_prefix):
     prefix='apps/desktop/dist-electron/'
     changes = {prefix+file+'.cjs':a.read(prefix+file+'.cjs')+''.join(src(m) for m in mods).encode()
-            for file,mods in [('main',['ui/bridge.cjs','shared/ipc.js','shared/update-ipc.cjs','ui/context.cjs','ui/research.cjs']),
+            for file,mods in [('main',['ui/bridge.cjs','shared/ipc.js','shared/word-preview.cjs','shared/update-ipc.cjs','ui/context.cjs','ui/research.cjs']),
                               ('preload',['shared/pre.js','ui/preload.cjs','shared/folders/preload.cjs','chat/pre.cjs'])]}
 
     key = prefix + 'main.cjs'

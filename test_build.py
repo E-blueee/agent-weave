@@ -9,7 +9,7 @@ from common.targets import ROOT, target
 def check_outline(server, root):
     module = server.read(bundle.PREFIX+'FilePreviewPanel-xjqr0wvm.js')
     pdf = server.read(bundle.PREFIX+'PdfViewer-4XCvnpxc.js')
-    assert b'Z&&!l&&d&&(/\\.(pptx|docx|pdf)$/i.test(Z)' in module
+    assert b'Z&&!l&&d&&(/\\.(pptx|docx?|pdf)$/i.test(Z)' in module
     assert bundle.src('ui/pdf-review.js').encode() in pdf
     assert b"tdrPdfRevision(t);n=jl(t)" in pdf and b"'data-t3-page':n+1" in pdf
     assert b"tdrPdfVersions.get(f)" in pdf and b"tdrPdfVersions.get(j)" in pdf
@@ -55,6 +55,12 @@ def check_outline(server, root):
             (folder/(name+'.js')).write_bytes(server.read(bundle.PREFIX+name+'.js'))
         subprocess.run(['node','tests/thread_order.cjs',str(folder)], input=server.read(bundle.PREFIX+'main-BhaM5q58.js'),
                        cwd=ROOT, check=True, timeout=30)
+        for name in ('OfficeFilePreview-CnhARyvF','fileSurfaceChrome-OSkJ3ZO-','readBoundedDocument-CIbgiKab',
+                     'filePreview-Ur7Bp_Uw','previewFailureMessages-BN77D-ST'):
+            (folder/(name+'.js')).write_bytes(server.read(bundle.PREFIX+name+'.js'))
+        (folder/'PdfViewer-4XCvnpxc.js').write_text(
+            "import {gR} from './diffRendering-DymrpUg7.js';export default p=>gR().createElement('output',null,p.src)")
+        subprocess.run(['node','tests/word_preview.cjs',str(folder)],cwd=ROOT,check=True,timeout=30)
         subprocess.run(['node','tests/outline.cjs',str(folder)], cwd=ROOT, check=True, timeout=30)
         for mode in ('fresh','respect','on'):
             subprocess.run(['node','tests/math.cjs',str(folder),mode], cwd=ROOT, check=True, timeout=30)

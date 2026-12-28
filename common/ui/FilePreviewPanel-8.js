@@ -585,7 +585,7 @@ async function tdrLocations(file,notes,raw,source){
       }
     })
  }
- if(!raw?.byteLength||raw.byteLength>64*1024**2)return result;
+ if(/\.doc$/i.test(file)||!raw?.byteLength||raw.byteLength>64*1024**2)return result;
  const zip=await (await import('./jszip.min-BqAKWqkV.js')).t().loadAsync(raw);
  let budget=12*1024**2;
  const open=async path=>{

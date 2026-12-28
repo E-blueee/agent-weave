@@ -2,7 +2,7 @@
 ;(()=>{
  const h=Q.createElement,{useState:state,useEffect:effect,useRef:ref}=Q
  const limits={text:4*1024*1024,media:24*1024*1024,quote:24000}
- const types={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}
+ const types={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',pdf:'application/pdf',...(window.awWordPreview?{doc:'application/msword'}:{}),docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}
  const office=Q.lazy(()=>import('./OfficeFilePreview-CnhARyvF.js').then(m=>({default:m.t})))
  const pdf=Q.lazy(()=>{
   const href=new URL('./PdfViewer-DVb1-JAg.css',import.meta.url).href
@@ -55,7 +55,7 @@
   if(type)return {path,file,kind:type.startsWith('image/')?'image':ext}
   let text
   try{text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())}catch{}
-  if(text==null||text.includes('\0'))throw Error(awLanguage.pick('此格式不支持预览。可选择 UTF-8 文本、常见图片、PDF、DOCX、PPTX 或 XLSX。','Choose UTF-8 text, an image, PDF, DOCX, PPTX or XLSX.'))
+  if(text==null||text.includes('\0'))throw Error(awLanguage.pick('此格式不支持预览。可选择 UTF-8 文本、常见图片、PDF、DOC、DOCX、PPTX 或 XLSX。','Choose UTF-8 text, an image, PDF, DOC, DOCX, PPTX or XLSX.'))
   return {path,file,kind:'text',text:text.replace(/\r\n?/g,'\n')}
  }
  class PreviewBoundary extends Q.Component{

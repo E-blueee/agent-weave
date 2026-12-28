@@ -1,4 +1,10 @@
 if (process.isMainFrame && location.protocol === "t3code:" && location.hostname === "app") {
+  if (process.platform === "linux") {
+    electron.contextBridge.exposeInMainWorld("awWordPreview", {
+      convert: (id, bytes) => electron.ipcRenderer.invoke("aw-word-preview", id, bytes),
+      cancel: (id) => electron.ipcRenderer.send("aw-word-cancel", id),
+    });
+  }
   electron.contextBridge.exposeInMainWorld("localProjectMemory", (arg) =>
     electron.ipcRenderer.invoke("aw-memory-v1", arg),
   );

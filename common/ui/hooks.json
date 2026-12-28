@@ -96,7 +96,7 @@
       [
         98186,
         98329,
-        "=(0,$.jsxs)(`div`,{className:Mr+\" relative\",'data-rx-file':Z,'data-rx-thread':d?.threadId,ref:n=>{if(n)n.__rxSource=G.data?.contents},onKeyDownCapture:dn&&!Sn&&An?ev=>{if((ev.ctrlKey||ev.metaKey)&&!ev.altKey&&!ev.shiftKey&&ev.key.toLowerCase()==='s'){ev.preventDefault();ev.stopPropagation();Yi.flushMarkdown({environmentId:r,cwd:i,relativePath:F})}}:undefined,children:[Nr,Z&&!l&&d&&(/\\.(pptx|docx|pdf)$/i.test(Z)||(Sn&&/\\.(md|mdx|markdown|mdown|mkd)$/i.test(Z)))?X.createElement(T3DocBar,{key:JSON.stringify([d.environmentId,d.threadId,Z]),path:Z,thread:d,source:Sn?G.data?.contents:undefined,reload:()=>{Qe||Xe||Ge||G.refresh(),ct(Ka)}}):null,Pr]})"
+        "=(0,$.jsxs)(`div`,{className:Mr+\" relative\",'data-rx-file':Z,'data-rx-thread':d?.threadId,ref:n=>{if(n)n.__rxSource=G.data?.contents},onKeyDownCapture:dn&&!Sn&&An?ev=>{if((ev.ctrlKey||ev.metaKey)&&!ev.altKey&&!ev.shiftKey&&ev.key.toLowerCase()==='s'){ev.preventDefault();ev.stopPropagation();Yi.flushMarkdown({environmentId:r,cwd:i,relativePath:F})}}:undefined,children:[Nr,Z&&!l&&d&&(/\\.(pptx|docx?|pdf)$/i.test(Z)||(Sn&&/\\.(md|mdx|markdown|mdown|mkd)$/i.test(Z)))?X.createElement(T3DocBar,{key:JSON.stringify([d.environmentId,d.threadId,Z]),path:Z,thread:d,source:Sn?G.data?.contents:undefined,reload:()=>{Qe||Xe||Ge||G.refresh(),ct(Ka)}}):null,Pr]})"
       ],
       [
         105598,
@@ -117,6 +117,20 @@
       [578660, 578660, "tdrPdfVersions.set(a,await tdrPending);"],
       [586783, 586783, "'data-tdr-pdf':'',ref:el=>{if(el)el.tdrPdfVersion=tdrPdfVersions.get(j)},"],
       [586961, 586961, "'data-t3-page':n+1,"]
+    ]
+  },
+  "filePreview-CRPJcUtX.js": {
+    "sha256": "5950ef06afe8c07e49e9770b0e79efe409e501bfbeb8b1740d60a7d014f8e519",
+    "edits": [
+      [5770, 5770, "...(globalThis.awWordPreview?{doc:`application/msword`}:{}),"],
+      [6314, 6314, "if(globalThis.awWordPreview&&e.name.toLowerCase().endsWith(`.doc`)&&[`application/x-ole-storage`,`application/cdfv2`,`application/x-msword`].includes(t))return`doc`;"]
+    ]
+  },
+  "OfficeFilePreview-CnhARyvF.js": {
+    "sha256": "985871f9d68607e2837f44914f52191b7af9c5a24b6d622da66efd04c05e3dde",
+    "edits": [
+      [1061, 1062, "awOriginalOffice"],
+      [1654, 1654, {"src": "word-preview.js"}]
     ]
   },
   "OpenXmlOfficeViewer-ai5rQFji.js": {

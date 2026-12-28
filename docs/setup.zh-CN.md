@@ -10,6 +10,12 @@
 
 新版将 T3 数据放入 `~/.agent-weave-desktop/t3`。请在本机登录，先用空项目试用。已使用[旧版 Linux 原位安装器](../weave.py)的用户可按[原说明](https://github.com/E-blueee/agent-weave/blob/66698eed0c0806d617758255ad68bd73dcac5cc4/README.zh-CN.md)维护或卸载原版本。新版不会自动迁移旧数据库，也不依赖原 systemd 服务。
 
+### Linux 的 Word 预览
+
+桌面端使用本机的 LibreOffice Writer 和 bubblewrap（支持 `--size`）在无网络的临时环境中排版 DOC 和 DOCX。优先使用系统 Writer，也能使用本机已有的 Codex 无界面版 LibreOffice 和兼容的用户级 Freedesktop 运行时。只传入文档内容，临时 PDF 在预览中使用，框选仍关联原始文档。未安装宋体时优先尝试方正书宋等宋体类字体。替代字体和排版引擎可能影响分页，最终版式请在原编辑器核对。
+
+本地转换上限为 50 MiB。引擎不可用、文件过大或转换失败时，DOCX 回到原预览器，DOC 提示手动另存为 DOCX。
+
 ## 记忆与历史
 
 可以先在「记忆管理」中写一条规则。自动记录、自动加载、跨项目检索和命令行额度轮询默认关闭，按需开启。桌面端通过标准输入输出与本地工作进程通信，无需额外开放监听端口。
