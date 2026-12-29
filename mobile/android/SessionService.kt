@@ -19,19 +19,21 @@ class SessionService : Service() {
     private var context = WeakReference<ReactApplicationContext>(null)
     private var current: SessionService? = null
     private val handler = Handler(Looper.getMainLooper())
-    private val stop = Runnable { current?.stopSelf() }
+    private var wanted = false
     private var connected = false
-    fun sync(ctx: ReactApplicationContext, online: Boolean, enabled: Boolean) {
+    fun sync(ctx: ReactApplicationContext, keep: Boolean, online: Boolean) {
       handler.post {
-        handler.removeCallbacks(stop)
         context = WeakReference(ctx)
-        connected = online && enabled
-        if (!enabled) {
+        val changed = connected != online
+        connected = online
+        wanted = keep
+        val service = current
+        if (!keep) {
+          current = null
           ctx.stopService(Intent(ctx, SessionService::class.java))
-        } else if (!online) {
-          // Keep timers available for a transient drop and the retry ladder.
-          handler.postDelayed(stop, 45000L)
-        } else if (current == null && ctx.lifecycleState == LifecycleState.RESUMED && ctx.currentActivity != null) {
+        } else if (service != null) {
+          if (changed) service.updateNotification()
+        } else if (ctx.lifecycleState == LifecycleState.RESUMED && ctx.currentActivity != null) {
           try {
             val intent = Intent(ctx, SessionService::class.java)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(intent) else ctx.startService(intent)
@@ -50,6 +52,24 @@ class SessionService : Service() {
   }
   private val session = java.util.UUID.randomUUID().toString()
   private var waiter: Promise? = null
+  private var notification: Notification.Builder? = null
+  private fun updateNotification(): Boolean {
+    val builder = notification ?: return false
+    val zh = java.util.Locale.getDefault().language == "zh"
+    val message = when {
+      connected && zh -> "正在保持电脑连接，可在设置 → 关于中关闭"
+      connected -> "Keeping desktop connected · Settings → About"
+      zh -> "正在等待电脑恢复连接，可在设置 → 关于中关闭"
+      else -> "Waiting to reconnect · Settings → About"
+    }
+    try {
+      startForeground(21911, builder.setContentText(message).build())
+      return true
+    } catch (_: RuntimeException) {
+      stopSelf()
+      return false
+    }
+  }
   override fun onBind(intent: Intent?) = null
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if (current === this) return START_NOT_STICKY
@@ -63,12 +83,12 @@ class SessionService : Service() {
       } else Notification.Builder(this)
       val open = PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-      startForeground(21911,builder.setSmallIcon(R.drawable.weave_status)
+      notification = builder.setSmallIcon(R.drawable.weave_status)
         .setContentTitle(getString(R.string.app_name)).setContentIntent(open).setOngoing(true)
-        .setContentText(if (zh) "正在保持电脑连接，可在设置 → 关于中关闭" else "Keeping desktop connected · Settings → About")
-        .setOnlyAlertOnce(true).build())
+        .setOnlyAlertOnce(true)
+      if (!updateNotification()) return START_NOT_STICKY
       val ctx = context.get()
-      if (!connected || ctx == null || !ctx.hasActiveReactInstance()) {
+      if (!wanted || ctx == null || !ctx.hasActiveReactInstance()) {
         stopSelf()
         return START_NOT_STICKY
       }

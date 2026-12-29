@@ -124,7 +124,7 @@ export function PersonalUpdate() {
         <Text className="text-base font-t3-medium text-foreground">{t("后台保持连接","Stay connected in background")}</Text>
         <Switch value={keep} onValueChange={setKeepSession} accessibilityLabel={t("后台保持连接","Stay connected in background")}/>
       </View>
-      <Text className="text-sm text-foreground-muted">{t("连接电脑后显示常驻通知，可能增加耗电。划掉应用即可停止。","Shows a notification while connected and may use more battery. Swipe the app away to stop.")}</Text>
+      <Text className="text-sm text-foreground-muted">{t("连接电脑后在后台保持连接，断网后自动重试。会显示常驻通知，可能增加耗电。划掉应用即可停止。","Keeps connected desktops active and retries after network loss. Shows a notification and may use more battery. Swipe the app away to stop.")}</Text>
     </View>
     <View className="gap-3 rounded-[24px] bg-grouped-card p-4">
       <Text className="text-base font-t3-medium text-foreground">{t("支持 AgentWeave","Support AgentWeave")}</Text>

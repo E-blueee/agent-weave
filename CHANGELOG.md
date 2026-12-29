@@ -1,5 +1,10 @@
 # Changes
 
+## Android 0.3.4 p20
+
+- 开启「后台保持连接」后，切回应用时优先复用现有连接。短暂断网后在后台自动重试，修复重试等待时间异常和后台服务过早停止的问题。
+- With “Stay connected in background” on, the app reuses active sessions when you return and retries in the background after a network interruption. This release fixes excessive retry delays and early service shutdown.
+
 ## Android 0.3.3 p19
 
 - 手机端从 p19 开始支持增量更新。升级到 p19 需要完整 APK。之后有匹配补丁时，用已安装的应用还原新版，再校验摘要、包名、构建号和签名。补丁不可用时自动下载整包，手动停止会保留下载进度。

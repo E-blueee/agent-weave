@@ -23,3 +23,5 @@ for test,dep in [('tests/word_engine',None),('tests/word_windows',None),('tests/
 if os.environ.get('AW_MOBILE_TREE'):
     subprocess.run(['node','mobile/android/test_integration.cjs',os.environ['TS'],
                     os.environ['AW_MOBILE_TREE']],cwd=root,check=True)
+    subprocess.run(['node','mobile/android/test_session_runtime.cjs',os.environ['AW_MOBILE_TREE']],
+                   cwd=root,check=True)

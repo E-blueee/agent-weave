@@ -9,8 +9,8 @@
   "protocol": 1,
   "android": null,
   "androidSource": {
-    "version": "0.3.3",
-    "build": 19,
+    "version": "0.3.4",
+    "build": 20,
     "protocol": 1
   },
   "desktopChannels": [
