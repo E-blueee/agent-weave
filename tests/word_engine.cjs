@@ -111,6 +111,8 @@ async function test() {
   assert.equal((await open()).engine,'wps')
   assert.match(mime,/wordprocessingml/)
   assert(calls[0].args.includes('/worker.py'))
+  assert(calls[0].args.includes('--unshare-all') && calls[0].args.includes('--as-pid-1'))
+  assert(calls[0].args.some(s=>s.includes('&& exec cat input.pdf')))
   assert(calls[0].args.some(s=>s.includes('</dev/null')))
   assert.equal(calls[0].config.read().toString(),['[6.0]','common\\AcceptedEULA=true',...allowed,''].join('\n'))
   assert(calls[0].args.includes(env.LANG))
@@ -126,6 +128,7 @@ async function test() {
   assert.equal((await open('doc')).engine,'libreoffice')
   assert.equal(mime,'application/msword')
   assert(!calls[1].args.includes('/worker.py'))
+  assert(!calls[1].args.includes('--as-pid-1'))
   desktop='unexpected.desktop'
   assert.equal((await open()).preferred,null)
   desktop='wps-office-wps.desktop'

@@ -76,7 +76,9 @@
     if (!prefs) return
     const locale = process.env.LC_ALL || process.env.LANG
     const lang = /^[a-z]{2,3}_[A-Z]{2}\.utf-?8$/i.test(locale) ? locale : 'zh_CN.UTF-8'
-    const args = ['--die-with-parent','--unshare-all','--new-session','--clearenv',
+    // The shell is PID 1 only in this private WPS namespace. Its exit after
+    // streaming the PDF reaps the entire session, even if Writer never quits.
+    const args = ['--die-with-parent','--unshare-all','--as-pid-1','--new-session','--clearenv',
       '--ro-bind','/usr','/usr','--symlink','usr/bin','/bin','--symlink','usr/lib','/lib',
       '--symlink','usr/lib64','/lib64','--proc','/proc','--dev','/dev','--tmpfs','/run',
       '--size','536870912','--tmpfs','/tmp','--dir','/tmp/home','--dir','/tmp/.X11-unix',
@@ -102,7 +104,7 @@
       } catch { /* optional path unavailable */ }
     }
     // bwrap consumes fd 0 for --file. Reopen it before RPC starts or WPS can stall.
-    args.push('/bin/sh','-c','"$@" </dev/null >/dev/null && cat input.pdf','--','dbus-run-session','--',
+    args.push('/bin/sh','-c','"$@" </dev/null >/dev/null && exec cat input.pdf','--','dbus-run-session','--',
       'xvfb-run','-a','-s','-dpi 96 -screen 0 1440x960x24 -nolisten tcp',
       '/usr/bin/python3','-B','-s','/worker.py','/tmp/input.'+ext)
     return {args,prefs}

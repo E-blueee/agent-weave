@@ -10,6 +10,7 @@ cfg=json.loads((root/'versions.json').read_text())
 # test_release.py validates the live Android manifest and compatibility fixtures.
 assert cfg['desktopChannels']==['main','dev']
 assert (root/'common/protocol/mobile/server.mjs').is_file()
+subprocess.run([sys.executable, '-B', 'tests/word_worker.py'], check=True, cwd=root)
 for test in ('test_curve_history.py','test_mobile_experiments.py','test_ddp_monitor.py','tests/update.py','tests/update_panel.py','mobile/android/test_delta.py','mobile/android/test_release.py'):
     subprocess.run([sys.executable,'-B',test],check=True,cwd=root)
 for test,dep in [('tests/word_engine',None),('tests/update_ipc',None),('test_mobile_quota',None),('test_monitor_window',None),

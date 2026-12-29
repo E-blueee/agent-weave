@@ -17,7 +17,8 @@
     "linux/setup-word-preview.sh",
     "tests/word_engine.cjs",
     "tests/word_fidelity.cjs",
-    "tests/word_preview.cjs"
+    "tests/word_preview.cjs",
+    "tests/word_worker.py"
   ],
   "project-chat": [
     "common/chat"
