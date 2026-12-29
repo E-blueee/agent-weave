@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [中文版](setup.zh-CN.md)
 
-[Installation notes](#installation-notes) · [Memory](#memory-and-history) · [Qoder](#qoder-and-balances) · [Chat and devices](#chat-reviews-and-devices) · [Remote experiments](#remote-experiments) · [Checks](#checks)
+[Installation notes](#installation-notes) · [Word on Windows](#word-previews-on-windows) · [Word on Linux](#word-previews-on-linux) · [Memory](#memory-and-history) · [Qoder](#qoder-and-balances) · [Chat and devices](#chat-reviews-and-devices) · [Remote experiments](#remote-experiments) · [Checks](#checks)
 
 ## Installation notes
 
@@ -10,7 +10,7 @@ The installer downloads the pinned release and verifies hashes before patching. 
 
 The new launcher uses `~/.agent-weave-desktop/t3` for T3 data. Sign in locally and try an empty project first. The previous [Linux in-place installer](../weave.py) is kept for existing users. Follow the [original instructions](https://github.com/E-blueee/agent-weave/blob/66698eed0c0806d617758255ad68bd73dcac5cc4/README.md) for that installation and its removal. The new build does not migrate its database or require its systemd unit.
 
-### Word previews on Windows
+## Word previews on Windows
 
 Both installed and portable builds support DOC and DOCX. Complete first-run setup for Microsoft Word or WPS Writer and check the Windows defaults for each extension. The installer uses the 64-bit .NET Framework C# compiler. If it is missing, the installer reports that the helper is unavailable.
 
@@ -28,7 +28,7 @@ From the checkout, run this optional test against a trusted Windows build and sy
 node tests/word_windows_live.cjs "build\resources" "fixture.docx" "fixture.doc"
 ```
 
-### Word previews on Linux
+## Word previews on Linux
 
 Linux checks the default handler separately for DOC and DOCX. With WPS Writer as the default and the adapter installed, the viewer shows “WPS · Native”. Local WPS opens a read-only copy in an offline sandbox and draws pages directly without a PDF. Weave handles scrolling, zoom and region selection. Page numbers, positions and optional crops target the original Word document. This view has no WPS editing ribbon or selectable text layer.
 

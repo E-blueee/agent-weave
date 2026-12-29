@@ -2,7 +2,7 @@
 
 [返回首页](../README.zh-CN.md) · [English](setup.md)
 
-[安装说明](#安装说明) · [记忆与历史](#记忆与历史) · [接入 Qoder](#接入-qoder-与额度查询) · [聊天与设备](#网页聊天独立评审与设备互联) · [远程实验](#远程实验) · [验证](#验证)
+[安装说明](#安装说明) · [Windows Word](#windows-的-word-预览) · [Linux Word](#linux-的-word-预览) · [记忆与历史](#记忆与历史) · [接入 Qoder](#接入-qoder-与额度查询) · [聊天与设备](#网页聊天独立评审与设备互联) · [远程实验](#远程实验) · [验证](#验证)
 
 ## 安装说明
 
@@ -10,7 +10,7 @@
 
 新版将 T3 数据放入 `~/.agent-weave-desktop/t3`。请在本机登录，先用空项目试用。已使用[旧版 Linux 原位安装器](../weave.py)的用户可按[原说明](https://github.com/E-blueee/agent-weave/blob/66698eed0c0806d617758255ad68bd73dcac5cc4/README.zh-CN.md)维护或卸载原版本。新版不会自动迁移旧数据库，也不依赖原 systemd 服务。
 
-### Windows 的 Word 预览
+## Windows 的 Word 预览
 
 普通版和便携版都支持 DOC、DOCX。先在本机完成 Microsoft Word 或 WPS 文字的首次启动，在 Windows 默认应用中分别确认两个扩展名的关联。安装器在构建时调用 64 位 .NET Framework 的 C# 编译器，无需另装 Office 开发工具。编译器缺失时安装器会提示跳过助手。
 
@@ -28,7 +28,7 @@
 node tests/word_windows_live.cjs "构建目录\resources" "样本.docx" "样本.doc"
 ```
 
-### Linux 的 Word 预览
+## Linux 的 Word 预览
 
 打开 DOC 或 DOCX 时，Linux 桌面端分别查询两种格式的系统默认应用。默认使用 WPS 文字且组件齐全时，顶部显示「WPS 原生」。本机 WPS 在离线隔离环境里只读打开文档副本，直接按页绘制，无需转换 PDF。Weave 显示页面并提供滚动、缩放和框选，批注用页码、位置和可选截图指向原 Word 文件。此模式不含 WPS 编辑工具栏和可选择的文字层。
 
