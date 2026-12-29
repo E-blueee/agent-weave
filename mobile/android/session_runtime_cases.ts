@@ -3,6 +3,34 @@ describe("AgentWeave kept Android sessions", () => {
   const answered = () => Effect.succeed("answered" as const);
   const forTarget = (_attempt: number, target: ConnectionTarget) => Effect.succeed(preparedFor(target));
   const probeConfig = () => Effect.succeed(PROBE_CAPABLE_CONFIG);
+  for (const jitter of [1.45e19, NaN, Infinity, -1]) {
+    it.effect(`bounds first loss and later retries with invalid jitter ${jitter}`, () =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness({
+          keepsSession, jitter,
+          prepare: (attempt, target) => attempt === 2
+            ? Effect.fail(new ConnectionTransientError({ reason: "network", detail: "Offline" }))
+            : forTarget(attempt, target),
+        });
+        const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
+        yield* awaitState(supervisor.state, (s) => s.phase === "connected");
+        yield* harness.closeLatestSession();
+        yield* TestClock.adjust("1 millis");
+        const first = yield* SubscriptionRef.get(supervisor.state);
+        expect(first.phase).toBe("backoff");
+        expect(first.retryAt).toBe(188);
+        yield* TestClock.adjust("250 millis");
+        const next = yield* SubscriptionRef.get(supervisor.state);
+        expect(next.phase).toBe("backoff");
+        expect(next.retryAt).toBe(1538);
+        yield* TestClock.adjust("2 seconds");
+        expect(yield* Ref.get(harness.prepareCount)).toBe(3);
+        expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({phase: "connected", generation: 2});
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+  }
   for (const [name, entry] of [["lan", LAN_ENTRY], ["relay", RELAY_ENTRY]] as const) {
     for (const reason of ["application-active-probe", "application-active-long"] as const) {
       it.effect(`reuses ${name} after ${reason} even if HTTP answers before a 2s probe`, () =>

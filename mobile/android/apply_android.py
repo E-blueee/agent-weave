@@ -176,6 +176,22 @@ s=s.replace(park,park+"""        if (keepsSession() && latestFailure?.reason !==
 """)
 s=s.replace('return LONG_RESUME_PROBE_TIMEOUT;', 'return answersQuickly(routeKind) ? QUICK_CONNECTION_PROBE_TIMEOUT : "6 seconds";')
 s=s.replace('const LONG_RESUME_PROBE_TIMEOUT = "1500 millis";','')
+# The Android runtime can supply jitter outside [0,1). An unchecked sample
+# produced a 1.8e21 ms first-loss wait on ARM64. Bound both the displayed
+# deadline and the actual sleep, including the first loss and initial pairing.
+if s.count("yield* Random.next")!=3:raise ValueError("Review retry jitter")
+s=s.replace("yield* Random.next","yield* retryJitter")
+s=insert(s,"function retryDelayMs(", """const retryJitter = Random.next.pipe(
+  Effect.map((sample) => sample >= 0 && sample < 1 ? sample : 0.5),
+);
+
+""")
+s=s.replace("      const delayMs = awaitingApproval", "      const scheduledDelay = awaitingApproval")
+s=insert(s,"      pendingRetry = Option.map(attemptSpan,", """      const maximum = keepsSession() && error.reason !== "approval-pending" ? 30_000 : RETRY_MAX_DELAY_MS;
+      const delayMs = Number.isFinite(scheduledDelay) && scheduledDelay > 0
+        ? Math.min(scheduledDelay, maximum)
+        : RETRY_BASE_DELAY_MS;
+""")
 edits[p]=insert(s,"  const ceiling = Math.min(RETRY_MAX_DELAY_MS,", """  if (failureCount === 0) return Math.round(350 + random * 350);
   if (failureCount === 1) return Math.round(900 + random * 900);
 """)

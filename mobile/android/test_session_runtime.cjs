@@ -24,12 +24,15 @@ try {
   const file = path.join(root, "src/connection/supervisor.test.ts");
   let test = fs.readFileSync(file, "utf8");
   for (const [anchor, extra] of [
-    ["  readonly networkStatus?: NetworkStatus;", "  readonly keepsSession?: (id: string) => boolean;"],
+    ["  readonly networkStatus?: NetworkStatus;", "  readonly keepsSession?: (id: string) => boolean;\n  readonly jitter?: number;"],
     ["        changes: SubscriptionRef.changes(wakeups).pipe(", "        ...(options?.keepsSession ? { keepsSession: options.keepsSession } : {}),"],
   ]) {
     if (test.split(anchor).length !== 2) throw Error("Supervisor test harness changed: " + anchor);
     test = test.replace(anchor, extra + "\n" + anchor);
   }
+  const jitter = "nextDoubleUnsafe: () => 1 - Number.EPSILON,";
+  if (test.split(jitter).length !== 2) throw Error("Supervisor random fixture changed");
+  test = test.replace(jitter, "nextDoubleUnsafe: () => options?.jitter ?? (1 - Number.EPSILON),");
   fs.writeFileSync(file, test + "\n" + fs.readFileSync(path.join(__dirname, "session_runtime_cases.ts"), "utf8"));
   fs.writeFileSync(path.join(root, "vitest.config.mjs"), "export default {test: {environment: 'node'}};\n");
   execFileSync(process.execPath, [vitest, "run", "--config", "vitest.config.mjs", "src/connection/supervisor.test.ts"], {
