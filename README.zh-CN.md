@@ -186,7 +186,7 @@ Python 3.8+、支持 FTS5 和 JSON1 的 SQLite、Node.js 24、Git、curl
 
 **Word 框选批注**
 
-在 DOCX 预览中拖出矩形，填写修改要求。可逐条核对编号并删除多余的批注。
+在 DOC 或 DOCX 预览中拖出矩形，填写修改要求。可跨页框选、逐条核对并删除多余的批注。Windows 支持 Microsoft Word 和 WPS 文字原生排版，详见[预览配置](docs/setup.zh-CN.md#windows-的-word-预览)。
 
 ![Word 框选批注](docs/images/zh-CN/annotate-word.png)
 

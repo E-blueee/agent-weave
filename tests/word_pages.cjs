@@ -41,6 +41,7 @@ global.createImageBitmap=async blob=>{
   return {width:1200,height:1440,close(){closed++}}
 }
 async function run(){
+  const engine=process.argv[3]||'wps'
   const {gR,lR}=await import(pathToFileURL(path.join(process.argv[2],'diffRendering-DymrpUg7.js')))
   const X=gR(),l=X,h=X.createElement,app=lR().createRoot(q('main'))
   const composer={current:null},tt=()=>composer
@@ -61,8 +62,8 @@ async function run(){
     const pages=Array.from({length:20},()=>[500,600])
     const source=Uint8Array.of(80,75,0,3).buffer
     app.render(h('div',{key,id:'review'},h(Bar,{path:'sample.docx',thread}),
-      h('div',{'data-aw-word':'wps','data-tdr-office':'',ref:el=>{if(el)el.tdrReviewBytes=source}},
-        h(Pages,{pages,loadPage:load,onFailure:()=>failures++,tools:h('span',null,'WPS')}))))
+      h('div',{'data-aw-word':engine,'data-tdr-office':'',ref:el=>{if(el)el.tdrReviewBytes=source}},
+        h(Pages,{engine,pages,loadPage:load,onFailure:()=>failures++,tools:h('span',null,engine)}))))
     await until(()=>screen()?.tdrPdfVersion&&screen()!==old)
   }
   await mount('a')
@@ -70,6 +71,8 @@ async function run(){
   assert.deepEqual(requests,[1,2,3])
   const first=canvas(1),stamp=first.tdrWordSnapshot(),revision=screen().tdrPdfVersion
   assert.equal(first.tdrPdfVersion,revision)
+  assert.equal(stamp.format,engine+'-png')
+  assert.equal(await screen().tdrCheckWordPage({...stamp,format:engine==='word'?'wps-png':'word-png'}),false)
   assert.equal(await screen().tdrCheckWordPage(stamp),true)
   assert.equal(await screen().tdrCheckWordPage({page:1,pages:20,pixels:'pdf'}),false)
   assert.equal(await screen().tdrCheckWordPage({...stamp,pages:21}),false)
@@ -106,6 +109,16 @@ async function run(){
   assert(!old.tdrCheckWordPage)
   assert.notEqual(screen().tdrPdfVersion,revision)
   assert.equal((await session().prepare(()=>true)).summary,summary)
+  if(engine==='word'){
+    const view=q('[data-aw-word]')
+    view.tdrCheckWordSource=async()=>false
+    await assert.rejects(session().prepare(()=>true),/原文已变化/)
+    view.tdrCheckWordSource=async()=>{throw Error('offline')}
+    await assert.rejects(session().prepare(()=>true),/无法重新读取/)
+    assert.equal(session().status().notes,1)
+    view.tdrCheckWordSource=async()=>true
+    assert.equal((await session().prepare(()=>true)).summary,summary)
+  }
   changed=2
   await mount('c')
   screen().scrollTop=6100;screen().dispatchEvent(new w.Event('scroll'))
@@ -113,6 +126,14 @@ async function run(){
   await assert.rejects(session().prepare(()=>true),/排版已变化/)
   assert(!canvas(1))
   assert.equal(failures,0)
+  assert.equal(session().status().notes,1)
+  changed=0
+  await mount('restored')
+  await until(()=>canvas(3))
+  const accepted=await session().prepare(()=>true)
+  assert.equal(accepted.summary,summary)
+  session().complete(accepted.snapshot)
+  assert.equal(session().status().notes,0)
   await mount('bad',async()=>{throw Error('converter stopped')})
   await until(()=>failures===1)
   let finish
@@ -123,6 +144,6 @@ async function run(){
   finish(Uint8Array.of(1));await wait(30)
   assert.equal(closed,count)
   assert.equal(failures,1)
-  console.log('PASS WPS pages, lazy load, scroll, zoom, jump, two-page review, offscreen recheck, stale revision, cleanup and fallback')
+  console.log('PASS '+engine+' pages, lazy load, scroll, zoom, jump, two-page review, offscreen recheck, stale revision, cleanup and fallback')
 }
 run().then(()=>process.exit(0),e=>{console.error(e);process.exit(1)})

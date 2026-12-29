@@ -1,5 +1,5 @@
 // Only document bytes cross the bridge. No caller-selected paths, URLs or commands.
-;if (process.platform === 'linux') {
+;if (process.platform === 'linux' || process.platform === 'win32') {
   const {ipcMain} = require('electron')
   const {spawn, execFile} = require('node:child_process')
   const {existsSync, readdirSync, readFileSync, realpathSync, statSync} = require('node:fs')
@@ -154,17 +154,28 @@
   // One read-only document per live preview. Requests are serialized because
   // Writer's RPC objects belong to a single thread. A malformed or late frame
   // must never be mistaken for a different page.
-  async function openPages(wps,bytes,signal,stop) {
-    const child = spawn('/usr/bin/bwrap',wps.args,{env:{PATH:'/usr/bin:/bin'},signal,
-      stdio:['pipe','pipe','ignore','pipe','pipe'],killSignal:'SIGKILL'})
+  async function openPages(wps,bytes,signal,stop,windows) {
+    // Windows uses the same bounded page protocol. Its private Office worker
+    // accepts a length-prefixed document on stdin instead of bwrap file handles.
+    const child = windows
+      ? require(process.resourcesPath+'/weave/services/word-preview.cjs')(windows,signal)
+      : spawn('/usr/bin/bwrap',wps.args,{env:{PATH:'/usr/bin:/bin'},signal,
+        stdio:['pipe','pipe','ignore','pipe','pipe'],killSignal:'SIGKILL'})
     const queue = []
-    let timer, size = 0, offset = 0, body
+    let timer, size = 0, offset = 0, body, firstRender = true
     const header = Buffer.alloc(4)
     const start = () => {
       if (signal.aborted || !queue.length) return
       const {page} = queue[0]
-      timer = setTimeout(stop,page ? 15000 : 45000)
-      if (page) child.stdin.write(String(page)+'\n')
+      // Word can initialize its printer driver on the first EMF, including
+      // when reopening at a page other than page 1. Keep Linux limits intact.
+      let timeout = page ? 15000 : 45000
+      if (windows) timeout = !page ? 60000 : firstRender ? 75000 : 20000
+      timer = setTimeout(stop,timeout)
+      if (page) {
+        firstRender = false
+        child.stdin.write((page===-1?'pdf':String(page))+'\n')
+      }
     }
     const request = page => new Promise(resolve => {
       if (signal.aborted || queue.length >= 16) return resolve(null)
@@ -178,7 +189,7 @@
     },{once:true})
     child.once('error',stop)
     child.once('close',stop)
-    for (const stream of [child.stdin,child.stdout,child.stdio[3],child.stdio[4]]) stream.on('error',stop)
+    for (const stream of [child.stdin,child.stdout,...(windows?[]:[child.stdio[3],child.stdio[4]])]) stream.on('error',stop)
     child.stdout.on('data',chunk=>{
       if (signal.aborted) return
       if (!queue.length) return stop()
@@ -188,14 +199,17 @@
         if (offset < 4) return
         chunk = chunk.subarray(used)
         size = header.readUInt32BE()
-        if (!size || size > (queue[0].page ? 24*1024*1024 : 16384)) return stop()
+        const limit = queue[0].page===-1 ? 96*1024*1024 : queue[0].page ? 24*1024*1024 : 16384
+        if (!size || size > limit) return stop()
         body = Buffer.allocUnsafe(size)
         offset = 0
       }
       if (offset + chunk.length > size) return stop()
       offset += chunk.copy(body,offset)
       if (offset !== size) return
-      if (queue[0].page) {
+      if (queue[0].page===-1) {
+        if (body.toString('ascii',0,5)!=='%PDF-' || !/%%EOF\s*$/.test(body.toString('ascii',Math.max(0,size-1024)))) return stop()
+      } else if (queue[0].page) {
         if (size < 45 || body.toString('hex',0,16) !== '89504e470d0a1a0a0000000d49484452') return stop()
         const w = body.readUInt32BE(16), h = body.readUInt32BE(20)
         if (!w || !h || w*h > 20000000 || w > 8192 || h > 8192) return stop()
@@ -207,15 +221,29 @@
       start()
     })
     const ready = request(0)
-    child.stdio[3].end(wps.prefs)
-    child.stdio[4].end(bytes)
+    if (windows) {
+      const length = Buffer.alloc(4)
+      length.writeUInt32BE(bytes.byteLength)
+      child.stdin.write(length)
+      child.stdin.write(bytes)
+    } else {
+      child.stdio[3].end(wps.prefs)
+      child.stdio[4].end(bytes)
+    }
     const frame = await ready
     if (!frame || signal.aborted) return null
-    const {pages} = JSON.parse(frame.toString('utf8'))
+    const {pages,engine,preferred} = JSON.parse(frame.toString('utf8'))
+    if (windows) {
+      if (!['word','wps'].includes(engine) || !['word','wps',null].includes(preferred)) return null
+      if (windows.pdf) {
+        const pdf = await request(-1)
+        return pdf ? {pdf,engine,preferred} : null
+      }
+    }
     if (!Array.isArray(pages) || !pages.length || pages.length > 500 ||
         !pages.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(n=>Number.isInteger(n)&&n>0&&n<=3000)))
       return null
-    return {pages,read:n=>Number.isInteger(n)&&n>0&&n<=pages.length ? request(n) : null}
+    return {pages,engine,preferred,read:n=>Number.isInteger(n)&&n>0&&n<=pages.length ? request(n) : null}
   }
   ipcMain.handle('aw-word-page',async(event,id,n)=>{
     if (!trusted(event) || typeof id !== 'string' || id.length > 64) return null
@@ -254,6 +282,18 @@
     event.sender.once('render-process-gone',stop)
     event.sender.once('did-navigate',stop)
     try {
+      if (process.platform==='win32') {
+        if ((kind!=='doc' && kind!=='docx') || (ext!=='doc' && ext!=='docx') ||
+            (mode!=='pages' && mode!=='pdf' && mode!==undefined)) return null
+        const windows = {ext,kind,pdf:mode!=='pages'}
+        try {
+          const view = await openPages(null,bytes,signal,stop,windows)
+          if (!view || signal.aborted || !trusted(event)) return null
+          if (windows.pdf) return view
+          stop.read = view.read
+          return {engine:view.engine,preferred:view.preferred,pages:view.pages}
+        } catch { return null }
+      }
       const preferred = await defaultWriter(kind === 'doc' || kind === 'docx' ? kind : ext,signal)
       if (signal.aborted || !trusted(event)) return null
       const native = mode === 'pages'

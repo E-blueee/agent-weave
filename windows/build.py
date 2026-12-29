@@ -36,6 +36,24 @@ def python_exe():
     return str(Path(sys.executable).with_name("python.exe"))
 
 
+def build_word_preview(dest):
+    """Build the private COM broker with the in-box .NET Framework compiler."""
+    if sys.platform != "win32":
+        return
+    compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    if not compiler.is_file():
+        print("Windows Word preview unavailable: .NET Framework compiler not found", file=sys.stderr)
+        return
+    source = DIR / "word_preview.cs"
+    if source.is_symlink() or not source.is_file():
+        raise ValueError("Invalid Word preview source")
+    subprocess.run([
+        str(compiler), "/nologo", "/optimize+", "/platform:x64", "/target:exe", "/codepage:65001",
+        "/r:Microsoft.CSharp.dll", "/r:System.Drawing.dll", "/r:System.IO.Compression.dll",
+        "/out:" + str((dest / "word-preview.exe").resolve()), str(source),
+    ], cwd=compiler.parent, timeout=60, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
+
+
 def notify(message):
     import ctypes
     ctypes.windll.user32.MessageBoxW(0, message, "AgentWeave", 64)

@@ -1,5 +1,5 @@
 """Use extracted official x64 application directories, never an active profile."""
-import os, sys, tempfile, subprocess, json, struct
+import os, sys, tempfile, subprocess, json, struct, time
 from pathlib import Path
 from unittest.mock import patch
 from common import bundle
@@ -76,11 +76,30 @@ def check_outline(server, root):
         (folder/'PdfViewer-4XCvnpxc.js').write_text(
             "import {gR} from './diffRendering-DymrpUg7.js';export default p=>gR().createElement('output',null,p.src)")
         subprocess.run(['node','tests/word_preview.cjs',str(folder)],cwd=ROOT,check=True,timeout=30)
-        subprocess.run(['node','tests/word_pages.cjs',str(folder)],cwd=ROOT,check=True,timeout=30)
+        for engine in ('wps','word'):
+            subprocess.run(['node','tests/word_pages.cjs',str(folder),engine],cwd=ROOT,check=True,timeout=30)
         subprocess.run(['node','tests/outline.cjs',str(folder)], cwd=ROOT, check=True, timeout=30)
         for mode in ('fresh','respect','on'):
             subprocess.run(['node','tests/math.cjs',str(folder),mode], cwd=ROOT, check=True, timeout=30)
     return bundle.sha(module+settings+pdf+hooks)
+
+
+def check_writer(services, system):
+    windows = system.NAME == 'windows'
+    script, worker = services / 'word-preview.cjs', services / 'word-preview.exe'
+    assert (services / 'wps_preview.py').is_file() == (not windows)
+    assert script.is_file() == windows
+    if windows:
+        assert script.read_bytes() == (system.DIR / script.name).read_bytes()
+        subprocess.run(['node', '--check', script], check=True, timeout=15)
+    if windows and sys.platform == 'win32':
+        compiler = Path(os.environ['SystemRoot']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+        assert worker.is_file() == compiler.is_file()
+        if worker.is_file():
+            # Invalid arguments must stop before any Office activation.
+            assert subprocess.run([worker], timeout=15).returncode == 2
+    else:
+        assert not worker.exists()
 
 
 def check_windows_portable(src, system, out):
@@ -94,10 +113,20 @@ def check_windows_portable(src, system, out):
     assert b"t3-personal.machine-name.v1:" in client
     assert b".agent-weave-desktop" not in desktop + client
     assert (out / "weave/open_web.py").read_bytes() == (system.DIR / "open_web.py").read_bytes()
+    check_writer(out / 'weave/services', system)
     for script in (out / "weave/services").glob("*.py"):
         assert b".agent-weave-desktop" not in script.read_bytes()
     if sys.platform == 'win32':
         subprocess.run([sys.executable, '-B', str(system.DIR / 'test_open_web.py')], check=True)
+        compiler = Path(os.environ['SystemRoot']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+        if compiler.is_file():
+            with tempfile.TemporaryDirectory() as scratch:
+                exe = Path(scratch) / 'test-word.exe'
+                subprocess.run([compiler, '/nologo', '/platform:x64', '/codepage:65001',
+                    '/r:Microsoft.CSharp.dll', '/r:System.Drawing.dll', '/r:System.IO.Compression.dll',
+                    '/main:WordWorkerTest', '/out:' + str(exe), system.DIR / 'word_preview.cs',
+                    ROOT / 'tests/word_windows_worker.cs'], cwd=compiler.parent, check=True, timeout=60)
+                subprocess.run([exe], cwd=scratch, check=True, timeout=15)
     print("PASS Windows portable profile layout and browser integration")
 
 
@@ -125,7 +154,17 @@ def check_native_branding(deploy, src, first):
     (folder / NAME).rename(legacy)
     assert executable(folder, info['version']) == LEGACY_NAME
     legacy.rename(folder / NAME)
-    with (folder / NAME).open('ab') as exe:
+    # Windows can briefly keep the just-executed image mapped after --version
+    # exits. Retry only opening this disposable copy, never skip the corruption test.
+    for attempt in range(51):
+        try:
+            handle = (folder / NAME).open('ab')
+            break
+        except PermissionError:
+            if attempt == 50:
+                raise
+            time.sleep(0.1)
+    with handle as exe:
         exe.write(b'corrupt')
     try:
         deploy.rollback()
@@ -248,6 +287,7 @@ def smoke(src,platform):
         assert (other.DIR/'folders.js').read_text(encoding='utf8').encode() not in main
         assert (other.DIR/'native.js').read_text(encoding='utf8').encode() not in desktop
         services=ver/'resources/weave/services'
+        check_writer(services, system)
         for module in ['locking.py','qoder_cli.py','host_runtime.py']:
             assert (services/module).read_bytes()==(system.DIR/module).read_bytes()
         print('PASS '+platform+' includes only its own native picker and service adapters')

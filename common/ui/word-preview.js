@@ -29,15 +29,17 @@ function awWordView(props) {
     const id = crypto.randomUUID()
     let url, pending = false, live = false
     async function load() {
-      const source = await awReadWord(src,controller.signal,50*1024*1024,{sizeBytes})
+      const source = await awReadWord(src,controller.signal,50*1024*1024,
+        {sizeBytes,cache:bridge.windows?'no-store':undefined})
       if (controller.signal.aborted) return
       pending = true
       const {pdf,engine,preferred,pages} = await bridge.convert(id,new Uint8Array(source),kind,direct?'pages':'pdf') || {}
       pending = false
       if (controller.signal.aborted) return
-      if (direct && engine==='wps' && pages?.length) {
+      if (direct && pages?.length) {
         live = true
-        setResult({id,source,engine,pages})
+        if (engine!=='wps' && engine!=='word') throw Error('conversion')
+        setResult({id,source,engine,preferred,pages})
         return
       }
       if (!pdf?.byteLength) throw Error('conversion')
@@ -62,6 +64,8 @@ function awWordView(props) {
     if (kind === 'docx') return l.createElement(l.Fragment,null,
       status((en?'Built-in preview · ':'内置预览 · ')+check),l.createElement(awOriginalOffice,props))
     if (result.large) return notice(en?'DOC preview is limited to 50 MiB.':'DOC 预览上限为 50 MiB。')
+    if (bridge.windows) return notice(en?'Cannot preview DOC. Check Microsoft Word or WPS Writer and document protection.':
+      '无法预览 DOC。请确认文档未加密，且 Microsoft Word 或 WPS 文字已安装并完成首次启动。')
     return notice(en?'Cannot preview DOC. Check the WPS preview adapter or LibreOffice Writer, bubblewrap and document encryption.':
       '无法预览 DOC。请确认文档未加密，检查 bubblewrap 和 WPS 预览组件或 LibreOffice Writer。')
   }
@@ -72,16 +76,32 @@ function awWordView(props) {
     type:'button',className:'rounded border px-1.5 py-1 text-xs hover:bg-muted',title,onClick:()=>setMode(next)
   },label)
   const view = {'data-tdr-office':'','data-aw-word':result.engine,className:'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
-    ref:node=>{if(node) node.tdrReviewBytes=result.source}}
+    ref:node=>{
+      if(!node)return
+      node.tdrReviewBytes=result.source
+      // A saved edit in another window need not remount the active preview.
+      // Reuse the authorized file URL. Never send a file path to the worker.
+      if(bridge.windows)node.tdrCheckWordSource=async signal=>{
+        const fresh=await awReadWord(src,AbortSignal.any([signal,AbortSignal.timeout(15000)]),
+          50*1024*1024,{cache:'no-store'})
+        if(fresh.byteLength!==result.source.byteLength)return false
+        const a=new Uint8Array(fresh),b=new Uint8Array(result.source)
+        for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false
+        return true
+      }
+    }}
+  const name = result.engine==='word' ? 'Microsoft Word' : result.engine==='wps' ? (en?'WPS Writer':'WPS 文字') : 'LibreOffice Writer'
+  const nativeName = result.engine==='word' ? 'Microsoft Word' : 'WPS'
   if (result.pages) {
+    const alternate = bridge.windows && result.preferred && result.preferred!==result.engine
     const tools = l.createElement(l.Fragment,null,
-      l.createElement('span',{className:'font-medium'},en?'WPS · Native':'WPS 原生'),
+      l.createElement('span',{className:'font-medium'},nativeName+(en?' · Native':' 原生')+
+        (alternate?(en?' · Alternate':' · 备用引擎'):'')),
       switcher(en?'Compatibility':'兼容预览',en?'Switch to PDF for text selection':'切换到 PDF 预览，可选择文字','compat'))
     return l.createElement('div',view,l.createElement(AwWordPages,{
-      pages:result.pages,loadPage:n=>bridge.page(result.id,n),onFailure:()=>setMode('fallback'),en,tools
+      engine:result.engine,pages:result.pages,loadPage:n=>bridge.page(result.id,n),onFailure:()=>setMode('fallback'),en,tools
     }))
   }
-  const name = result.engine === 'wps' ? (en?'WPS Writer':'WPS 文字') : 'LibreOffice Writer'
   const label = result.preferred === result.engine ? (en?'System default · ':'本机默认排版 · ')+name :
     (en?'Fallback preview · ':'备用预览 · ')+name+' · '+check
   // Anchor edits to the original Word bytes, not the temporary PDF revision.
@@ -89,7 +109,9 @@ function awWordView(props) {
     status(mode==='auto'?label:l.createElement(l.Fragment,null,
       (mode==='fallback'?(en?'Native view unavailable · ':'原生预览不可用 · '):'')+
       (en?'Compatibility · ':'兼容预览 · ')+name+' ',
-      switcher(en?'WPS native':'WPS 原生',en?'Open with WPS':'用 WPS 重新打开','auto'))),
+      bridge.windows
+        ? switcher(en?'Native view':'原生预览',en?'Retry native preview':'重新打开原生预览','auto')
+        : switcher(en?'WPS native':'WPS 原生',en?'Open with WPS':'用 WPS 重新打开','auto'))),
     l.createElement(l.Suspense,{fallback:loading},
       l.createElement(awWordPdf,{src:result.url,title:props.name,isLocalFile:true})))
 }

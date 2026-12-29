@@ -186,7 +186,7 @@ Use the project menu to import a chat, or choose Chat when creating a conversati
 
 **Comment on a Word page**
 
-In a DOCX preview, drag over a region and enter a change request. Review the numbered comments and delete any you no longer want.
+In a DOC or DOCX preview, drag across one or more pages and enter a change request. Review the numbered comments and delete any you no longer want. Windows supports native layout with Microsoft Word and WPS Writer. See [Word preview setup](docs/setup.md#word-previews-on-windows).
 
 ![Comment on a Word page](docs/images/en/annotate-word.png)
 

@@ -1,7 +1,7 @@
-// The same page/canvas contract as PdfViewer, with WPS painting the page.
+// The same page/canvas contract as PdfViewer, with the local writer painting the page.
 // Keep the paper boxes in the DOM for continuous scrolling and cross-page
 // review. Only the viewport and its neighbours need backing canvases.
-function AwWordPages({pages,loadPage,onFailure,en,tools}) {
+function AwWordPages({engine='wps',pages,loadPage,onFailure,en,tools}) {
   const h=l.createElement, view=l.useRef(null), nav=l.useRef(null)
   const [current,setCurrent]=l.useState(1),[percent,setPercent]=l.useState(null)
   const io=l.useRef(null)
@@ -12,7 +12,7 @@ function AwWordPages({pages,loadPage,onFailure,en,tools}) {
 
   l.useLayoutEffect(()=>{
     const root=view.current, boxes=Array.from(root.children)
-    const revision=Symbol('wps'), resident=new Map(), hashes=new Map(), pending=new Map()
+    const revision=Symbol(engine), format=engine+'-png', resident=new Map(), hashes=new Map(), pending=new Map()
     let wanted=[],dead=false,painting=false,frame=0,serial=Promise.resolve()
     let scale=1,fit=true,top=[],pixels=0,jump=null
     root.tdrPdfVersion=revision
@@ -29,10 +29,10 @@ function AwWordPages({pages,loadPage,onFailure,en,tools}) {
         if(dead)return
         const bytes=await io.current.loadPage(n)
         if(dead)return
-        if(!bytes?.byteLength)throw Error('WPS page unavailable')
+        if(!bytes?.byteLength)throw Error('Word page unavailable')
         const digest=await crypto.subtle.digest('SHA-256',bytes)
         const hash=Array.from(new Uint8Array(digest)).join('-')
-        if(hashes.has(n)&&hashes.get(n)!==hash)throw Error('WPS page changed')
+        if(hashes.has(n)&&hashes.get(n)!==hash)throw Error('Word page changed')
         hashes.set(n,hash)
         return bytes
       }).finally(()=>pending.delete(n))
@@ -41,7 +41,7 @@ function AwWordPages({pages,loadPage,onFailure,en,tools}) {
       return job
     }
     root.tdrCheckWordPage=async stamp=>{
-      if(dead||stamp?.format!=='wps-png'||stamp.pages!==pages.length||
+      if(dead||stamp?.format!==format||stamp.pages!==pages.length||
          !Number.isInteger(stamp.page)||stamp.page<1||stamp.page>pages.length)return false
       const n=stamp.page
       if(stamp.width!==pages[n-1][0]||stamp.height!==pages[n-1][1])return false
@@ -71,7 +71,7 @@ function AwWordPages({pages,loadPage,onFailure,en,tools}) {
           try{
             if(dead||!wanted.includes(i))continue
             const [width,height]=pages[i]
-            const stamp={format:'wps-png',page:n,pages:pages.length,width,height,hash:hashes.get(n)}
+            const stamp={format,page:n,pages:pages.length,width,height,hash:hashes.get(n)}
             const canvas=document.createElement('canvas')
             const ratio=Math.min(1,Math.sqrt(pixels/(image.width*image.height)))
             canvas.width=Math.max(1,Math.round(image.width*ratio))
@@ -157,7 +157,7 @@ function AwWordPages({pages,loadPage,onFailure,en,tools}) {
       delete root.tdrCheckWordPage
       for(const i of resident.keys())release(i)
     }
-  },[pages])
+  },[pages,engine])
   const button=(label,text,fn,disabled=false)=>h('button',{
     type:'button',className:'rounded px-1.5 py-1 hover:bg-muted disabled:opacity-40',
     title:label,'aria-label':label,disabled,onClick:fn},text)

@@ -270,6 +270,14 @@ const T3DocBar=(()=>{
      const withImages=session.images&&snapshot.some(n=>n.pic);
      const img=withImages?await sheet(snapshot):null;
      verify();
+     const current=/\.docx?$/i.test(file)&&office()?.tdrCheckWordSource;
+     if(current){
+       let unchanged;
+       try{unchanged=await current(ac.signal)}
+       catch{throw Error('无法重新读取 Word 原文，批注已保留。请刷新预览后再提交')}
+       verify();
+       if(!unchanged)throw Error('Word 原文已变化，批注已保留。请刷新预览后重新核对')
+     }
      return {summary,img,snapshot}
    }
    function complete(snapshot){

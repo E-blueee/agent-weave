@@ -170,6 +170,9 @@ def copy_services(dest, system):
     adapters = ["host_runtime.py", "locking.py", "qoder_cli.py"]
     if system.NAME == "linux":
         adapters.extend(["dock.py", "wps_preview.py"])
+    elif system.NAME == "windows":
+        adapters.append("word-preview.cjs")
+        system.build_word_preview(dest)
     for folder, files in [(ROOT / "services", common_files), (system.DIR, adapters)]:
         for name in files:
             p = folder / name

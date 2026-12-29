@@ -10,6 +10,24 @@ The installer downloads the pinned release and verifies hashes before patching. 
 
 The new launcher uses `~/.agent-weave-desktop/t3` for T3 data. Sign in locally and try an empty project first. The previous [Linux in-place installer](../weave.py) is kept for existing users. Follow the [original instructions](https://github.com/E-blueee/agent-weave/blob/66698eed0c0806d617758255ad68bd73dcac5cc4/README.md) for that installation and its removal. The new build does not migrate its database or require its systemd unit.
 
+### Word previews on Windows
+
+Both installed and portable builds support DOC and DOCX. Complete first-run setup for Microsoft Word or WPS Writer and check the Windows defaults for each extension. The installer uses the 64-bit .NET Framework C# compiler. If it is missing, the installer reports that the helper is unavailable.
+
+The toolbar identifies the actual renderer as “Microsoft Word · Native” or “WPS · Native”. The viewer prefers the registered handler for the extension and tries Word first for an unknown association. If the preferred COM registration is missing it tries the other writer. WPS needs independent COM instances and page support.
+
+The writer opens a temporary read-only copy of the saved document and provides page metafiles or images directly. Weave loads visible pages and neighbors on demand, with scrolling, zoom and cross-page review. Choose **Compatibility** for text selection via temporary PDF. This also runs if native rendering fails. If neither works, DOCX falls back to the built-in viewer and DOC shows a diagnostic. Check fonts and pagination locally.
+
+Each session uses a private desktop and a managed writer instance. Switching or closing the preview ends its session and removes temporary files. It leaves existing windows, associations and the system default printer alone. Network printers can stall page rendering. For documents that do not require printer metrics, the private Word instance may use a local virtual device for layout. This does not print or create a PDF in native mode.
+
+Use trusted documents only. The helper disables automation macros, restricts link updates and rejects DOCX files with external resources such as templates. A private desktop isolates windows. Office still runs with your user privileges. The input limit is 50 MiB and native view supports up to 500 pages. Reopen the document in the same conversation to resume review. Native and compatibility views read the source again before submission. Changed or unreadable content keeps the notes pending.
+
+From the checkout, run this optional test against a trusted Windows build and synthetic fixtures. It uses a simulated IPC sender and the real local helper to check reopening, cancellation, compatibility export and cleanup. Keep fixtures, profiles and generated files out of Git.
+
+```powershell
+node tests/word_windows_live.cjs "build\resources" "fixture.docx" "fixture.doc"
+```
+
 ### Word previews on Linux
 
 Linux checks the default handler separately for DOC and DOCX. With WPS Writer as the default and the adapter installed, the viewer shows “WPS · Native”. Local WPS opens a read-only copy in an offline sandbox and draws pages directly without a PDF. Weave handles scrolling, zoom and region selection. Page numbers, positions and optional crops target the original Word document. This view has no WPS editing ribbon or selectable text layer.
