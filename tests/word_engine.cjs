@@ -9,12 +9,22 @@ const register = (key,fn)=>{handlers[key]=fn}
 const frame = {url:'t3code://app/'}
 const event = {senderFrame:frame,sender:Object.assign(new EventEmitter(),{id:1,mainFrame:frame})}
 let desktop, licensed=true, mime
+const prefix = 'wps\\Application%20Settings\\'
+const allowed = ['ApplyFarEastFontsToAscii=1','PrintHiddenText=0','ConvertHighAnsiToFarEast=true',
+  'OfficialModeFontReplaceFangSongFont=\\x4eff\\x5b8b','OfficialModeFontReplaceHeiTiFont=黑体',
+  'OfficialModeFontReplaceLatinFont=GWZT-EN'].map(x=>prefix+x)
+const env = {LANG:'en_US.UTF-8'}
 const modules = {
   electron:{ipcMain:{on:register,handle:register}},
   'node:os':{homedir:()=>'/home/test'},
   'node:fs':{
     existsSync:()=>true,
-    readFileSync:()=> '[6.0]\ncommon\\AcceptedEULA='+licensed+'\nprivate=do-not-copy\n'
+    realpathSync:p=>p.endsWith('/.fonts')?'/home/test':p,
+    statSync:p=>({isFile:()=>p.endsWith('.conf'),isDirectory:()=>!p.endsWith('.conf')}),
+    readFileSync:()=> ['[6.0]','common\\AcceptedEULA='+licensed,...allowed,'private=do-not-copy',
+      prefix+'UpdateLinksAtPrint=1',prefix+'PrintDraft=9',prefix+'OfficialModeFontReplaceKaiTiFont=/private',
+      prefix+'OfficialModeFontReplacePageNumberFont=foo\\nprivate=true',
+      '[other]','common\\AcceptedEULA=true',prefix+'MapPaperSize=0'].join('\r\n')
   },
   'node:child_process':{
     execFile(file,args,options,cb){
@@ -38,7 +48,7 @@ const modules = {
     }
   }
 }
-new Function('require','process',source)(name=>modules[name],{platform:'linux',resourcesPath:'/app'})
+new Function('require','process',source)(name=>modules[name],{platform:'linux',resourcesPath:'/app',env})
 const open = (kind='docx')=>handlers['aw-word-preview'](event,'test',Buffer.from('504b0304','hex'),kind)
 async function test() {
   desktop='wps-office-wps.desktop'
@@ -46,7 +56,16 @@ async function test() {
   assert.match(mime,/wordprocessingml/)
   assert(calls[0].args.includes('/worker.py'))
   assert(calls[0].args.some(s=>s.includes('</dev/null')))
-  assert.equal(calls[0].config.read().toString(),'[6.0]\ncommon\\AcceptedEULA=true\n')
+  assert.equal(calls[0].config.read().toString(),['[6.0]','common\\AcceptedEULA=true',...allowed,''].join('\n'))
+  assert(calls[0].args.includes(env.LANG))
+  assert(calls[0].args.includes('/tmp/home/.config/fontconfig/fonts.conf'))
+  assert(calls[0].args.includes('/tmp/home/.local/share/fonts'))
+  assert(!calls[0].args.includes('/home/test/.fonts'))
+  assert(!calls[0].args.some(arg=>arg.includes('Kingsoft') || arg.includes('FONTCONFIG_FILE')))
+  const worker = readFileSync('linux/wps_preview.py','utf8')
+  assert.doesNotMatch(worker,/FONTCONFIG_FILE|FZSSK\.TTF/)
+  assert.match(worker,/msoAutomationSecurityForceDisable/)
+  assert.match(worker,/UpdateLinksAtPrint=0/)
   desktop='libreoffice-writer.desktop'
   assert.equal((await open('doc')).engine,'libreoffice')
   assert.equal(mime,'application/msword')

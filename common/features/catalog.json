@@ -15,6 +15,8 @@
     "common/ui/word-preview.js",
     "linux/wps_preview.py",
     "linux/setup-word-preview.sh",
+    "tests/word_engine.cjs",
+    "tests/word_fidelity.cjs",
     "tests/word_preview.cjs"
   ],
   "project-chat": [

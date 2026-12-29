@@ -18,7 +18,9 @@ Linux checks the default handler separately for DOC and DOCX. The viewer identif
 - For WPS, install Linux WPS Writer in its standard location, xdg-utils, Xvfb, xauth, dbus-run-session, fontconfig and system Python 3 with pip. Complete WPS first-run setup, set Writer as the default for both formats and run [linux/setup-word-preview.sh](../linux/setup-word-preview.sh) as the desktop user. This installs pywpsrpc 2.3.3 in user storage if a matching wheel exists. It leaves file associations and existing WPS sessions alone.
 - When the WPS adapter is missing or the default is unknown, Writer from LibreOffice can provide a labeled fallback. Failed conversion falls back to the built-in DOCX viewer or a DOC error.
 
-Use matching editor versions and fonts across devices. The isolated preview prefers installed fonts and can substitute compatible local faces such as FZShuSong when SimSun is absent. Commercial fonts are not bundled. Fonts, engines and unsaved edits may affect pagination. Check against the original editor for precise review.
+WPS selects fonts and missing-glyph substitutes itself. The sandbox reads system and standard user fonts and Fontconfig rules, plus a limited set of East Asian text, paper, print and official-document font preferences. It leaves personal templates, accounts, plug-ins and macros out and disables external link updates. LibreOffice uses its own fallback rules. Match WPS versions and fonts across devices. Unsaved edits, external content and custom templates may affect layout.
+
+For an optional Linux regression check, export a fresh PDF of the same trusted, saved document in local WPS. Run `node tests/word_fidelity.cjs source.docx wps-export.pdf` from the repository root. DOC also works. The test uses Poppler command-line tools to compare fonts, text positions, page counts and per-page pixels at 96, 144 and 192 DPI. Normal previews need no companion PDF. Keep personal documents and reference exports out of the repository.
 
 ## Memory and history
 

@@ -2,12 +2,11 @@
 ;if (process.platform === 'linux') {
   const {ipcMain} = require('electron')
   const {spawn, execFile} = require('node:child_process')
-  const {existsSync, readdirSync, readFileSync} = require('node:fs')
+  const {existsSync, readdirSync, readFileSync, realpathSync, statSync} = require('node:fs')
   const home = require('node:os').homedir()
   const active = new Map()
 
-  // Use installed fonts first, then a compatible face for the same script/style.
-  // Keep these substitutions local to this preview, including for legacy DOC.
+  // LibreOffice fallback only. WPS must see its own fontconfig rules unchanged.
   const families = [
     [['宋体','SimSun','新宋体','NSimSun'], ['SimSun','FZShuSong-Z01','STSong','Noto Serif CJK SC','Source Han Serif SC','CESI_SS_GB18030']],
     [['黑体','SimHei'], ['SimHei','FZHei-B01','Noto Sans CJK SC','Source Han Sans SC']],
@@ -37,6 +36,28 @@
     })
   }
 
+  // Reconstruct only layout preferences. Never copy session data, paths, macros,
+  // network/update settings, plug-ins, or the complete Kingsoft profile.
+  function writerPrefs(settings) {
+    const section = settings.split(/^\[6\.0\][ \t]*\r?$/m)[1]?.split(/^\[/m)[0]
+    if (!section || !/^common\\AcceptedEULA=true\r?$/m.test(section)) return
+    const flags = new Set(['ApplyFarEastFontsToAscii','ConvertHighAnsiToFarEast','MapPaperSize',
+      'PrintHiddenText','PrintFieldCodes','PrintDrawingObjects','PrintBackgrounds','PrintBackgroundsEx',
+      'PrintDraft','PrintComments','HighQualityPrinting','SnapToGrid','ShowHyphens','OfficialModeFontReplace'])
+    const face = /^OfficialModeFontReplace(?:HeiTi|KaiTi|FangSong|XiaoBiaoSong|Latin|PageNumber)Font$/
+    const lines = new Map()
+    for (const line of section.split(/\r?\n/)) {
+      const entry = /^wps\\Application%20Settings\\([A-Za-z]+)=(.{1,256})$/.exec(line)
+      if (!entry) continue
+      const [,key,value] = entry
+      // Qt can encode Chinese names as a sequence of \xNNNN escapes.
+      if ((flags.has(key) && /^(?:[01]|true|false)$/.test(value)) ||
+          (face.test(key) && /^(?:[\p{L}\p{N} _().-]|\\x[0-9A-Fa-f]{1,4})+$/u.test(value)))
+        lines.set(key,line)
+    }
+    return ['[6.0]','common\\AcceptedEULA=true',...lines.values(),''].join('\n')
+  }
+
   // Do not start the user's GUI or share D-Bus, X11, the profile or networking.
   function wpsCommand(ext) {
     const worker = process.resourcesPath+'/weave/services/wps_preview.py'
@@ -45,12 +66,11 @@
     const needed = [worker,modules+'/pywpsrpc/rpcwpsapi.so',config,'/opt/kingsoft/wps-office/office6/wps',
       '/usr/bin/xvfb-run','/usr/bin/Xvfb','/usr/bin/dbus-run-session','/usr/bin/xauth']
     if (!needed.every(existsSync)) return
-    let settings
-    try { settings = readFileSync(config,'utf8') } catch { return }
-    const section = settings.split(/^\[6\.0\]\s*$/m)[1]?.split(/^\[/m)[0]
-    const accepted = section?.match(/^common\\AcceptedEULA=true\r?$/m)
-    if (!accepted) return
-    const prefs = '[6.0]\n'+accepted[0]+'\n'
+    let prefs
+    try { prefs = writerPrefs(readFileSync(config,'utf8')) } catch { return }
+    if (!prefs) return
+    const locale = process.env.LC_ALL || process.env.LANG
+    const lang = /^[a-z]{2,3}_[A-Z]{2}\.utf-?8$/i.test(locale) ? locale : 'zh_CN.UTF-8'
     const args = ['--die-with-parent','--unshare-all','--new-session','--clearenv',
       '--ro-bind','/usr','/usr','--symlink','usr/bin','/bin','--symlink','usr/lib','/lib',
       '--symlink','usr/lib64','/lib64','--proc','/proc','--dev','/dev','--tmpfs','/run',
@@ -58,13 +78,24 @@
       '--ro-bind','/opt/kingsoft','/opt/kingsoft','--ro-bind',worker,'/worker.py',
       '--ro-bind',modules,'/modules','--setenv','PYTHONPATH','/modules',
       '--file','3','/aw-wps-session','--file','0','/tmp/input.'+ext,
-      '--setenv','LANG','zh_CN.UTF-8','--setenv','HOME','/tmp/home','--setenv','USER','preview',
+      '--setenv','LANG',lang,'--setenv','HOME','/tmp/home','--setenv','USER','preview',
       '--setenv','PATH','/usr/bin:/bin','--chdir','/tmp']
     for (const path of ['/etc/passwd','/etc/group','/etc/fonts','/etc/ld.so.cache','/etc/machine-id','/etc/dbus-1','/etc/X11',
                         '/etc/alternatives','/etc/localtime'])
       if (existsSync(path)) args.push('--ro-bind',path,path)
-    for (const dir of ['.local/share/fonts','.fonts'])
-      if (existsSync(home+'/'+dir)) args.push('--ro-bind',home+'/'+dir,'/tmp/home/'+dir)
+    // Keep per-user fontconfig substitutions at their usual relative locations.
+    // A linked directory must not expose an unrelated part of the host.
+    for (const rel of ['.local/share/fonts','.fonts','.config/fontconfig/fonts.conf',
+                       '.config/fontconfig/conf.d','.fonts.conf','.fonts.conf.d']) {
+      const path = home+'/'+rel
+      if (!existsSync(path)) continue
+      try {
+        if (realpathSync(path) !== path) continue
+        const st = statSync(path)
+        if (rel.endsWith('.conf') ? st.isFile() : st.isDirectory())
+          args.push('--ro-bind',path,'/tmp/home/'+rel)
+      } catch { /* optional path unavailable */ }
+    }
     // bwrap consumes fd 0 for --file. Reopen it before RPC starts or WPS can stall.
     args.push('/bin/sh','-c','"$@" </dev/null >/dev/null && cat input.pdf','--','dbus-run-session','--',
       'xvfb-run','-a','-s','-dpi 96 -screen 0 1440x960x24 -nolisten tcp',
