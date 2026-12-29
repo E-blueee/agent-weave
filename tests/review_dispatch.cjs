@@ -1,5 +1,5 @@
-// Exercise the actual pinned send handler, including its asynchronous import
-// barrier. No renderer window, profile, network or provider is involved.
+// Exercise the packaged composer and send handler at their async barriers.
+// No renderer window, microphone, profile, network or provider is involved.
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const source=require('node:fs').readFileSync(0,'utf8');
@@ -8,11 +8,12 @@ function part(start,end) {
   assert(a!==-1&&b>a,start);
   return source.slice(a,b);
 }
-const handler=part('at=async(t,s,le,de,fe)=>',',t[23]=ke').slice(3);
+const handler=part('at=async(t,s,le,de,fe,tdrPin)=>',',t[23]=ke').slice(3);
 const helpers=part('function tdrCheckAttachment(','function RxTools(');
 const sender=new vm.Script(helpers+'\n('+handler+')');
+const composer=new vm.Script(helpers+'\n('+part('Ol=(e,t,n,i)=>{',',kl=Y(Ol)').slice(3)+')');
 
-async function send({initial=1,editing=false,change,shot=0,images=1,files=0,cancel=false}={}){
+async function send({initial=1,editing=false,change,shot=0,images=1,files=0,cancel=false,voice}={}){
   const sent=[],errors=[],sessions=new Map();
   const key=JSON.stringify(['here','thread']);
   const doc=(path,notes)=>({
@@ -52,24 +53,59 @@ async function send({initial=1,editing=false,change,shot=0,images=1,files=0,canc
     ta:async fn=>({_tag:'Success',value:await fn()}),jp:id,pf:()=>[],M2:()=>false,De:noop,
     G:noop,ke:noop,G1:noop,xe:noop,DE:id,Be:async x=>{sent.push(x.input.message);return {_tag:'Success'}}};
   for(const flag of 'ae pe R z V H se B Ae ne d p te U _ E'.split(' '))scope[flag]=false;
-  const pending=sender.runInNewContext(scope)();
+  scope.Vt={add:({title})=>errors.push(title)};
+  const dispatch=sender.runInNewContext(scope);
+  let pending;
+  if(voice){
+    let finish;
+    const route={...scope,S:scope.l,c:scope.n,x:scope.l.id,localGoalRef:{current:null},
+      mn:'target',s:'target',nl:'provider-turn',vn:{current:true},hn:{current:'target'},
+      $c:true,$t:null,Ce:scope.j,we:scope.k,el:cb=>{finish=cb},Dl:{},rl:false,qn:false,
+      Uw:new Set(),R_:()=>0,ie:id,_s:false,Ua:{},Vw:({onSend})=>({didDispatch:onSend()}),
+      At:noop,ja:noop,El:()=>false,Fe:()=>()=>{sent.push({detached:true})},
+      Me:(...args)=>{voice.refresh?.(open,a,b);pending=dispatch(...args)}};
+    const submit=composer.runInNewContext(route);
+    route.Dl.current=(...args)=>submit(undefined,...args);
+    submit(undefined,'auto','foreground');
+    assert.equal(typeof finish,'function');
+    assert.equal(pending,undefined);
+    voice.wait?.(open,a,b);
+    if(voice.detach)route.hn.current='other';
+    // The speech service saves the transcript before its queued callback.
+    scope.j.current=draft.prompt='transcribed';
+    finish(draft.prompt);
+  }else pending=dispatch();
   change?.(open,a,b);
   ready({status:cancel?'cancelled':'ready'});
   await pending;
   assert(!a.busy&&!b.busy);
   assert.equal(b.notes,1);
-  if(!sent.length)assert.equal(scope.j.current,'edit');
+  if(!sent.length)assert.equal(scope.j.current,voice?'transcribed':'edit');
   return {sent,errors,left:a.notes};
 }
 
 (async()=>{
   for(const change of [(open,a,b)=>open(b),open=>open(null),(open,a)=>a.generation++,
                        (open,a)=>open({...a})]){
-    const result=await send({change});
-    assert.equal(result.sent.length,0);
-    assert.equal(result.left,1);
-    assert.match(result.errors[0],/文档或批注已变化/);
+    for(const when of [{change},{voice:{wait:change}},{voice:{refresh:change}}]){
+      const result=await send(when);
+      assert.equal(result.sent.length,0);
+      assert.equal(result.left,1);
+      assert.match(result.errors[0],/文档或批注已变化/);
+    }
   }
+  const detached=await send({voice:{detach:true}});
+  assert.equal(detached.sent.length,0);
+  assert.equal(detached.left,1);
+  assert.match(detached.errors[0],/文档或批注已变化/);
+  assert.equal((await send({initial:0,voice:{detach:true}})).sent[0].detached,true);
+  const noNotes=await send({initial:0,voice:{wait:(open,a,b)=>open(b)}});
+  assert.equal(noNotes.sent[0].text,'transcribed');
+  const dictation=await send({voice:{}});
+  assert.equal(dictation.sent.length,1);
+  assert.equal(dictation.sent[0].text,'transcribed\n\nnote A');
+  assert.equal(dictation.left,0);
+  console.log('PASS dictation preserves original review scope across transcription, refresh and detached sends');
   const cancelled=await send({cancel:true});
   assert.equal(cancelled.sent.length,0);
   assert.equal(cancelled.left,1);

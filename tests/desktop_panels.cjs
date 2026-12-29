@@ -631,20 +631,49 @@ module.exports=async function(w,X,app){
    assert.equal(session().status().notes,2);
    assert.equal(d.querySelectorAll('.tdr-issue').length,1);
    assert.match(q('.tdr-issue').textContent,/文档已刷新/);
+   await openDoc('else.md');
+   assert(!q('.tdr-issue'));assert(!session().status().drag);
+   await show(2);
+   assert.match(q('.tdr-count').textContent,/待核对 1/);
+   assert.match(q('.tdr-issue').textContent,/文档已刷新/);
+   assert.equal(d.querySelectorAll('.tdr-relocate').length,1);
    q('.tdr-valid').click();
    await until(()=>!session().status().busy);
    assert.equal(requests.length,1);assert.match(requests[0][2],/new text/);
    assert.doesNotMatch(requests[0][2],/old text/);
    assert.equal(session().status().notes,1);
    q('.tdr-relocate').click();
+   const revisit=async()=>{
+     await openDoc('else.md');
+     assert(!session().status().drag);assert(!session().status().notes);
+     await show(2);
+     assert.match(q('.tdr-count').textContent,/待核对 1/);
+   };
+   await revisit();
+   assert(session().status().drag);
+   assert.equal(q('.tdr-mode').getAttribute('aria-pressed'),'true');
+   assert(!q('.tdr-hint').hidden);assert.match(q('.tdr-hint').textContent,/重新框选第 1 条/);
+   assert(q('.tdr-stage').hidden);
    assert((await central()).blocked);
+   q('#review').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+   await revisit();
+   assert(!session().status().drag);
+   assert.equal(q('.tdr-mode').getAttribute('aria-pressed'),'false');
+   q('.tdr-count').click();q('.tdr-relocate').click();
+   await revisit();
+   pointer(layer,'down',450,190);pointer(root,'cancel',450,190);
+   assert(!q('.tdr-hint').hidden);assert.match(q('.tdr-hint').textContent,/重新框选第 1 条/);
    dragPdf();
    assert.equal(q('.tdr-input').value,'old text');
    q('.tdr-x').click();
    assert.equal(session().status().notes,1);
    q('.tdr-count').click();q('.tdr-relocate').click();
    dragPdf();assert.equal(q('.tdr-input').value,'old text');
+   await revisit();
+   assert(session().status().draft);assert(!session().status().drag);
+   assert.equal(q('.tdr-input').value,'old text');
    q('.tdr-save').click();assert.equal(session().status().notes,1);
+   assert.doesNotMatch(q('.tdr-count').textContent,/待核对/);
    const fixed=await central();
    assert.match(fixed.payload.summary,/old text/);
    assert.match(fixed.payload.summary,/Version 2/);
@@ -657,8 +686,23 @@ module.exports=async function(w,X,app){
    assert.equal(reloads,2);
    assert.equal(q('.tdr-input').value,'草稿');
    q('.tdr-save').click();assert((await central()).blocked);
+   // The saved target belongs to one note, even among several invalid ones.
+   save('第二个目标');await show(4);
+   assert((await central()).blocked);
+   assert.equal(d.querySelectorAll('.tdr-relocate').length,2);
+   d.querySelectorAll('.tdr-relocate')[1].click();
+   await openDoc('else.md');await show(4);
+   assert.match(q('.tdr-hint').textContent,/重新框选第 2 条/);
+   dragPdf();assert.equal(q('.tdr-input').value,'第二个目标');
+   q('.tdr-x').click();
+   // A warning is a hint, not a permanent rejection. Restore revision 3
+   // and check that only the first note still needs attention.
+   await openDoc('else.md');await show(3);
+   assert((await central()).blocked);
+   assert.equal(d.querySelectorAll('.tdr-issue').length,1);
+   assert.match(q('.tdr-issue').parentElement.textContent,/草稿/);
    w.HTMLCanvasElement.prototype.getContext=originalContext;
-   console.log('PASS refresh barrier, stale selection, explicit partial send, relocate/cancel, preserve pending editor')
+   console.log('PASS refresh barrier, stale selection, explicit partial send, resume/cancel relocation across documents, preserve pending editor')
  }
  {
    for(let i=1;i<=17;i++){

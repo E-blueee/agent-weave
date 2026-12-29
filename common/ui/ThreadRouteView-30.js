@@ -555,8 +555,8 @@ function tdrAccepted(ticket,id){
  setTimeout(()=>tdrWatchers.get(key)?.(),0);
  ticket.done?.()
 }
-// Capture before the native sender waits for pending attachment imports. A
-// document opened while waiting must never contribute notes to this message.
+// Pin the batch at the first send gesture, before dictation, environment
+// refresh or attachment imports. A pin with a null batch stays text-only.
 function tdrCaptureBatch(thread,env){
  const bridge=typeof window!=='undefined'?window.t3DocReview:null;
  const environmentId=thread?.environmentId??env;
@@ -571,6 +571,13 @@ function tdrCaptureBatch(thread,env){
 function tdrSameBatch(thread,env,batch){
  const current=tdrCaptureBatch(thread,env);
  return current?.controller===batch.controller&&current.notes===batch.notes&&current.generation===batch.generation
+}
+// The detached dictation fallback has no active review controller. Leave
+// the transcript in the original draft rather than sending half a request.
+function tdrCanResume(pin,thread,env){
+ if(!pin?.batch||thread&&tdrSameBatch(thread,env,pin.batch))return true;
+ Vt.add({type:'warning',title:'文档或批注已变化，消息未发送。请核对后重试'});
+ return false
 }
 async function tdrPrepareMerge(thread,env,phase,pendingApprovals,composer,prompt,batch=tdrCaptureBatch(thread,env),attachmentCount){
  if(!batch)return null;

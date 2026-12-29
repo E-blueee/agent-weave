@@ -114,9 +114,10 @@ const T3DocBar=(()=>{
      const view=office();
      return !!view?.tdrReviewBytes&&!!(view.hasAttribute('data-aw-word')?wordLayout():view.tdrReviewVersion)
    }
-   const session=memory.get(storeKey)||{notes:[],images:true,generation:0,obsolete:new WeakSet()};
-   const notes=session.notes;
-   const invalid=new Map();
+   const session=memory.get(storeKey)||{notes:[],invalid:new Map(),images:true,generation:0,obsolete:new WeakSet()};
+   // Keep warnings with the notes on remount. preparePayload still verifies
+   // the live source and layout on every submission, including partial sends.
+   const {notes,invalid}=session;
    function remember(){
      session.generation++;
      // Only a user action or an acknowledgement can discard an unsent note.
@@ -124,7 +125,7 @@ const T3DocBar=(()=>{
      else if(memory.get(storeKey)===session)memory.delete(storeKey);
    }
    const on=(target,type,fn,options={})=>target.addEventListener(type,fn,{...options,signal:ac.signal});
-   let active=false,drag=null,draft=null,relocating=null,open=false,busy=!!session.busy,raf=0,tipTimer=0;
+   let active=false,drag=null,draft=null,relocating=null,open=!!session.showIssues&&invalid.size>0,busy=!!session.busy,raf=0,tipTimer=0;
    const mode=btn('tdr-mode','提出修改要求',()=>{if(!busy){active=!active;if(!active)cancel();else if(session.draft)edit(session.draft);refresh()}});
    mode.insertAdjacentHTML('afterbegin','<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m0 5v3a2 2 0 0 0 2 2h2M13 3h3a2 2 0 0 1 2 2v3M10 10l4.6 11 1.8-4.6L21 15z"/></svg>');
    const hint=node('span','tdr-hint',hintText);
@@ -173,10 +174,14 @@ const T3DocBar=(()=>{
    }
    function cancel(){draft=null;session.draft=null;relocating=null;clearDrag();editor.hidden=true;remember()}
    function exitSelection(){cancel();active=false;open=false;clearTip()}
+   function resetHint(){
+     hint.textContent=relocating?'重新框选第 '+(notes.findIndex(n=>n.uid===relocating)+1)+' 条 · 保存后替换原位置 · Esc 取消':hintText;
+     hint.hidden=!active||(!relocating&&notes.length>0)
+   }
    function relocate(item){
-     if(busy||draft||drag||!notes.includes(item))return;
+     if(busy||draft||drag||!invalid.has(item)||!notes.includes(item))return;
      clearTip();active=true;open=false;relocating=item.uid;
-     hint.textContent='重新框选第 '+(notes.indexOf(item)+1)+' 条 · 保存后替换原位置 · Esc 取消';
+     resetHint();
      session.generation++;refresh()
    }
    function edit(n){
@@ -271,7 +276,9 @@ const T3DocBar=(()=>{
      // An acknowledgement belongs to the captured session, even after its
      // view unmounts. Never clear newer edits or unrelated notes.
      const sent=new Set(snapshot);
-     for(let i=notes.length-1;i>=0;i--)if(sent.has(notes[i]))notes.splice(i,1);
+     for(let i=notes.length-1;i>=0;i--)if(sent.has(notes[i])){
+       invalid.delete(notes[i]);notes.splice(i,1)
+     }
      remember();
      session.view?.sync(true);
      session.view?.notice('已提交给当前 Agent，任务结束后将刷新预览');
@@ -522,8 +529,7 @@ const T3DocBar=(()=>{
      const id=drag?.pid;
      drag=null;
      if(id!=null&&root.hasPointerCapture(id))root.releasePointerCapture(id);
-     hint.textContent=hintText;
-     hint.hidden=!active||notes.length>0;
+     resetHint();
      stage.disabled=listButton.disabled=busy||!!draft||!!relocating
    }
    function finishMd(e){
@@ -716,10 +722,7 @@ const T3DocBar=(()=>{
    const controller={thread,path:file,status:()=>({notes:notes.length,generation:session.generation,draft:!!draft,draftText:draft?text.value:'',drag:!!drag||!!relocating,busy}),
      sync:accepted=>{
        busy=!!session.busy;
-       if(accepted){
-         for(const n of invalid.keys())if(!notes.includes(n))invalid.delete(n);
-         if(!notes.length&&!draft){active=false;open=false}
-       }
+       if(accepted&&!notes.length&&!draft){active=false;open=false}
        refresh()
      },
      claim:()=>{if(session.busy||ac.signal.aborted)return false;clearTip();session.busy=true;controller.sync();return true},
@@ -740,9 +743,17 @@ const T3DocBar=(()=>{
       }
    });
    mo.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['style','data-t3-page','data-markdown-find-row']});
-   if(session.draft){draft=session.draft;edit(draft)}else refresh();
+   // Resume the intended note, never a pointer position or an old canvas.
+   const resume=notes.find(n=>n.uid===session.reselectId&&invalid.has(n));
+   if(session.draft){draft=session.draft;edit(draft)}
+   else if(resume&&!busy)relocate(resume);
+   else refresh();
    return ()=>{ac.abort();clearDrag();mo.disconnect();ro.disconnect();clearTimeout(tipTimer);cancelAnimationFrame(raf);root.classList.remove('tdr-active');bar.replaceChildren();
-     if(session.view===controller)delete session.view;
+     if(session.view===controller){
+       session.reselectId=relocating;
+       session.showIssues=open&&invalid.size>0;
+       delete session.view
+     }
      if(md)delete session.awaitingText;
      const group=bridge.sessions.get(threadKey);
      if(group?.get(storeKey)===controller){group.delete(storeKey);if(!group.size)bridge.sessions.delete(threadKey)}

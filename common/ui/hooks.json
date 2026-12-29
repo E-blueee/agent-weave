@@ -204,12 +204,14 @@
         102439,
         ";return f._tag!==`Failure`"
       ],
+      [134335, 134335, ",tdrPin"],
+      [134417, 134417, "if(!tdrCanResume(tdrPin,l,n))return;"],
       [
         134417,
         134417,
         "if(fe?.tdr){\n  const error=tdrValidate(fe.tdr,l,b,L.isEditing,k.current,Dt.getState().getComposerDraft(A),i.current!==r||!g||!f||pe||tt.current.length>0||V||H||Qe.current||j.current||R_(Ps(A)));\n  if(error){fe.tdr.error=error;return}\n }"
       ],
-      [135884, 135884, "const tdrBatch=!de&&!fe?tdrCaptureBatch(l,n):null;"],
+      [135884, 135884, "const tdrBatch=!de&&!fe?(tdrPin?tdrPin.batch:tdrCaptureBatch(l,n)):null;"],
       [
         135893,
         135893,
@@ -266,11 +268,15 @@
         493309,
         "localGoalRef=Z.useRef(null),"
       ],
+      [529163, 529163, "if(!tdrCanResume(i?.tdrPin,nl==='provider-turn'?S:null,c))return !1;const tdrPin=i?.tdrPin??(nl==='provider-turn'?{batch:tdrCaptureBatch(S,c)}:null);"],
       [
         529166,
         529166,
         "localGoalRef.current&&!Rt&&!$c&&!Ut&&Du&&Eu===null){\n const goalTyped=/^\\/goal(?:\\s+([\\s\\S]*))?$/i.exec(Ce.current.trim());\n if(goalTyped&&(ri!=='codex'||localGoalRef.current.rounds||!goalTyped[1]||goalTyped[1].trim().toLowerCase()==='edit')){\n  e?.preventDefault();\n  if(localGoalRef.current.command((goalTyped[1]||'').trim())){Ce.current='';Cr(s,'')}\n  return false\n }\n}if("
       ],
+      [529473, 529473, "tdrPin,"],
+      [529500, 529500, "if(!tdrCanResume(tdrPin))return;"],
+      [530842, 530842, ",void 0,void 0,tdrPin"],
       [
         539393,
         539402,
