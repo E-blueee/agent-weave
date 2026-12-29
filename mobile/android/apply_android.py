@@ -138,9 +138,42 @@ edits[p]='import { SettingsStarPrompt } from "./StarPrompt";\n'+s[:start]+config
 # long-outage ladder, approval prompts and auth/handshake timeouts intact.
 p,s=edit("../../packages/client-runtime/src/state/steadyShells.ts","2a383b1b23c5fb785014e5ffeedd359820e4bcd670f1d2e4a7adb1568ff74f20")
 edits[p]=s.replace("RELEASE_WINDOW_MS = 3_000","RELEASE_WINDOW_MS = 300").replace("TRAILING_WINDOW_MS = 5_000","TRAILING_WINDOW_MS = 750")
+p,s=edit("src/connection/app-state-wakeups.ts","63fa30a2e86e0075767006714c4402cc30ecb55964a0bd670624aec8931c6241")
+edits[p]=s+"\nexport const keptSessions = new Set<string>();\n"
+p,s=edit("src/connection/platform.ts","531aac001b8b08f1aa5d65c570efb0ff4a6c1b8e69e40c937f658b68454d6899")
+s=s.replace("import { mobileApplicationActiveWakeup }", "import { keptSessions, mobileApplicationActiveWakeup }")
+edits[p]=insert(s,"  changes: Stream.mergeAll(", "  keepsSession: (id) => keptSessions.has(id),\n")
+p,s=edit("../../packages/client-runtime/src/connection/wakeups.ts","06f4bd6d8fdd90b94a7114420dd255c0a13e33d14b67043b949000583548d2a4")
+edits[p]=insert(s,"    readonly changes: Stream.Stream<ConnectionWakeup>;", "    readonly keepsSession?: (id: string) => boolean;\n")
 p,s=edit("../../packages/client-runtime/src/connection/supervisor.ts","1cadafcce3d86ba917683b2259e1c319851d159ced17fcd9ef215705dd577092")
-# A healthy remote route can take more than 1.5 s to answer after resume.
-# Leave the fast silent-socket replacement and authentication checks intact.
+# Keep the mobile probe (including confirmedResumes and subscription ordering).
+# Only an enrolled Android session bypasses the speculative 150 ms dial and
+# the 500 ms HTTP shortcut. Network changes, close and manual retry still win.
+s=insert(s, "  // The primary environment served this client",
+         "  const keepsSession = () => wakeups.keepsSession?.(target.environmentId) === true;\n")
+s=s.replace('          if (next.reason === "application-active-long") {',
+            '          if (next.reason === "application-active-long" && !keepsSession()) {')
+s=insert(s, "  const answersQuickly = ", """  const keptResume = (signal: ConnectedLeaseSignal) =>
+    isMobileResume(signal) && keepsSession();
+
+""")
+s=insert(s, '        if (next.reason === "application-active") {',
+         '        if (keptResume(next)) return "6 seconds";\n')
+s=s.replace("if (isForegroundProbe(signal)) return;", "if (isForegroundProbe(signal) || keptResume(signal)) return;")
+s=s.replace("if (!isMobileResume(signal)) return;", "if (!isMobileResume(signal) || keptResume(signal)) return;")
+# Only the supervisor retries. Its normal backoff owns online failures, and
+# an offline report that missed a network change cannot park a session forever.
+park="        yield* setState(offlineState(currentIntent, generation, failureCount + 1, latestFailure));\n"
+if s.count(park)!=1:raise ValueError(park)
+s=s.replace(park,park+"""        if (keepsSession() && latestFailure?.reason !== "approval-pending" &&
+            latestFailure?._tag !== "ConnectionBlockedError") {
+          const wake = yield* waitForSignal.pipe(Effect.timeoutOption("60 seconds"));
+          if (keepsSession() && (Option.isNone(wake) || wake.value)) {
+            yield* Ref.set(resetRetryState, true);
+          }
+          continue;
+        }
+""")
 s=s.replace('return LONG_RESUME_PROBE_TIMEOUT;', 'return answersQuickly(routeKind) ? QUICK_CONNECTION_PROBE_TIMEOUT : "6 seconds";')
 s=s.replace('const LONG_RESUME_PROBE_TIMEOUT = "1500 millis";','')
 edits[p]=insert(s,"  const ceiling = Math.min(RETRY_MAX_DELAY_MS,", """  if (failureCount === 0) return Math.round(350 + random * 350);

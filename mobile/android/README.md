@@ -38,6 +38,12 @@ Android 显示名为 `AgentWeave`。桌面图标、快捷方式和应用内标�
 
 验收时先取消一次安装，重开应用后再完成升级。每个构建号使用独立的安装地址。应用启动时读取系统已安装的构建号，只清理应用私有 `personal-update` 缓存中可识别的同版及更早的安装包。确认待安装的更高版本、断点续传文件和浏览器下载的文件仍然保留。
 
+### 后台连接验收
+
+在「设置 → 关于」开启后台保持连接。仅在本次使用中成功连接过且仍启用的电脑参与保持。回前台时通过原会话检查响应，保留订阅，最多等待 6 秒。断线后由原连接管理器重试。网络恢复事件丢失时，每 60 秒允许一次离线重试。手动断开、取消配对、授权受阻和关闭开关均不再保持对应连接。划掉应用停止后台服务。
+
+设置 `AW_MOBILE_TREE` 后，`tests/preview.py` 会在临时目录运行上游连接测试和新增的延迟、断网及多设备用例。模拟器或实机验收时，检查 WebSocket 连接编号、收发字节与前台服务。先切后台超过 45 秒并多次返回，再测试断网超过一分钟后留在后台恢复。单看界面最终显示「已连接」无法判断原连接是否保留。
+
 ## Android delta updates / Android 增量更新
 
 For stable releases supply the last public, signed ARM64 APK as `previous`. The tool creates and replays an AWD1 patch and includes it only below 80% of the full APK size. Keep the full APK and checksum for legacy clients, skipped releases and recovery. The optional asset is named `agent_weave-X.Y.Z-pN-arm64-from-pM-BASESHA256.awd`. The client checks the base APK and patch hashes, then checks the target against the full release asset, package, build and installed signing identity.

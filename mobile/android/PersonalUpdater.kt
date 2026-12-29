@@ -87,7 +87,7 @@ class PersonalUpdater(private val ctx: ReactApplicationContext) : ReactContextBa
   override fun getConstants(): MutableMap<String,Any> =
     mutableMapOf("sessionEnabled" to prefs.getBoolean("keep",true))
   @ReactMethod fun setEnabled(on: Boolean) { prefs.edit().putBoolean("keep",on).apply() }
-  @ReactMethod fun syncSession(online: Boolean, enabled: Boolean) = SessionService.sync(ctx,online,enabled)
+  @ReactMethod fun syncSession(keep: Boolean, online: Boolean) = SessionService.sync(ctx,keep,online)
   @ReactMethod fun waitForStop(id: String, p: Promise) = SessionService.waitForStop(id,p)
 
   private val worker = Executors.newSingleThreadExecutor()

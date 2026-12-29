@@ -1,4 +1,5 @@
-// Drive the real component with a deterministic clock and a mock RN lifecycle.
+// Drive the actual keeper without rendering a screen. The supervisor owns all
+// dialing and backoff. The keeper only tracks the lifetime of paired sessions.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -6,29 +7,39 @@ const ts = require(process.argv[2] || "typescript");
 const js = ts.transpileModule(fs.readFileSync(path.join(__dirname, "SessionKeeper.tsx"), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const api = {}, listeners = new Set(), timers = new Set(), cleanups = [];
-const calls = [], syncs = [], ids = Symbol(), hosts = new Map();
-let connected = [], task;
-function configure(id, phase, enabled = true, awaitingApproval = false) {
-  hosts.set(id, { entry: { enabled }, connection: { phase, awaitingApproval } });
+const api = {}, listeners = new Set(), observers = new Set(), cleanups = [];
+const syncs = [], catalog = Symbol(), entries = new Map(), states = new Map();
+const keptSessions = new Set();
+let task;
+function host(id, phase, props = {}) {
+  entries.set(id, { enabled: true, ...props.entry });
+  states.set(id, { desired: true, phase, ...props.state });
 }
-const AppState = {
-  currentState: "active",
-  addEventListener(type, listener) {
-    assert.equal(type, "change");
-    listeners.add(listener);
-    return { remove: () => listeners.delete(listener) };
-  },
-};
-const registry = { get: key => key === ids ? connected : hosts.get(key) };
+function notify() { for (const fn of observers) fn(); }
+function change(state) { for (const fn of listeners) fn(state); }
+function expect(held, online) {
+  assert.deepEqual([...keptSessions], held);
+  assert.deepEqual(syncs.at(-1), [held.length > 0, online]);
+}
+function get(key) {
+  if (typeof key === "function") return key(get);
+  return key === catalog ? { entries } : states.get(key);
+}
 const modules = {
-  "@effect/atom-react": { useAtomValue: registry.get },
+  "effect/reactivity": {
+    Atom: { make: fn => fn }, AsyncResult: { getOrElse: (state, fallback) => state ?? fallback() },
+  },
   react: {
     useSyncExternalStore: (_, read) => read(),
     useEffect: fn => cleanups.push(fn()),
   },
   "react-native": {
-    Platform: { OS: "android" }, AppState,
+    Platform: { OS: "android" },
+    AppState: { addEventListener(type, listener) {
+      assert.equal(type, "change");
+      listeners.add(listener);
+      return { remove: () => listeners.delete(listener) };
+    } },
     AppRegistry: { registerHeadlessTask(name, handler) {
       assert.equal(name, "WeaveSession");
       task = handler();
@@ -37,69 +48,66 @@ const modules = {
       waitForStop: id => id, syncSession: (...args) => syncs.push(args), setEnabled() {},
     } },
   },
-  "../../connection/catalog": { environmentCatalog: { retryNow: "retry" } },
-  "../../state/atom-registry": { appAtomRegistry: registry },
-  "../../state/presentation": {
-    connectedEnvironmentIdsAtom: ids,
-    environmentPresentations: { presentationAtom: id => id },
-  },
-  "@t3tools/client-runtime/state/runtime": {
-    runAtomCommand(reg, cmd, id) {
-      assert.equal(reg, registry);
-      assert.equal(cmd, "retry");
-      calls.push(id);
-      return Promise.resolve();
+  "../../connection/app-state-wakeups": { keptSessions },
+  "../../connection/catalog": { environmentCatalog: { catalogValueAtom: catalog, stateAtom: id => id } },
+  "../../state/atom-registry": { appAtomRegistry: {
+    get, subscribe(key, fn, options) {
+      observers.add(fn);
+      if (options.immediate) fn(get(key));
+      return () => observers.delete(fn);
     },
-  },
+  } },
 };
-new Function("exports", "require", "setInterval", "clearInterval", js)(
-  api, name => modules[name],
-  (fn, ms) => { assert.equal(ms, 12000); timers.add(fn); return fn; },
-  fn => timers.delete(fn),
+new Function("exports", "require", "setInterval", js)(
+  api, name => modules[name], () => assert.fail("must not race the supervisor with a second retry loop"),
 );
-function change(state) {
-  AppState.currentState = state;
-  for (const listener of listeners) listener(state);
-}
-function unmount() {
-  for (const fn of cleanups.splice(0)) fn?.();
-  assert.equal(listeners.size + timers.size, 0);
-}
-function tick() { for (const fn of timers) fn(); }
 assert.equal(task({ id: "headless" }), "headless");
-connected = ["good", "disabled", "waiting", "auth", "obsolete", "removed"];
-for (const id of connected) configure(id, "connected");
+host("not-paired", "offline");
 api.SessionKeeper();
-assert.deepEqual(syncs.at(-1), [true, true]);
+expect([], false);
+for (const id of ["a", "b", "waiting", "auth", "unsupported", "removed"]) host(id, "connected");
+notify();
+expect(["a", "b", "waiting", "auth", "unsupported", "removed"], true);
+host("a", "backoff");
+host("b", "offline");
+host("waiting", "backoff", { state: { lastFailure: { reason: "approval-pending" } } });
+host("auth", "blocked");
+host("unsupported", "offline", { entry: { unsupportedReason: "version" } });
+entries.delete("removed");
+notify();
 change("background");
-change("background");
-assert.equal(timers.size, 1);
-tick();
-assert.deepEqual(calls, []);
-configure("good", "offline");
-configure("disabled", "offline", false);
-configure("waiting", "offline", true, true);
-configure("auth", "error");
-configure("obsolete", "unsupported");
-hosts.delete("removed");
-configure("unrelated", "offline");
-tick();
-configure("good", "reconnecting");
-tick(); tick();
-assert.deepEqual(calls, ["good", "good"]);
-configure("good", "connected");
-tick();
-configure("good", "offline");
-tick();
+expect(["a", "b"], false);
+for (let i = 0; i < 20; i++) {
+  host("a", i % 2 ? "connecting" : "backoff");
+  notify();
+  expect(["a", "b"], false);
+}
+host("a", "connected");
+host("b", "offline", { entry: { enabled: false } });
+host("c", "connected");
+notify();
+expect(["a", "c"], true);
+host("a", "connecting", { state: { desired: false } });
+host("c", "offline", { state: { lastFailure: { _tag: "ConnectionBlockedError" } } });
+notify();
+expect([], false);
+host("a", "connected");
+notify();
 change("active");
-tick();
-assert.equal(timers.size, 0);
-assert.deepEqual(calls, ["good", "good", "good"]);
-unmount();
+expect(["a"], true);
 api.setKeepSession(false);
-api.SessionKeeper();
+expect([], false);
 change("background");
-assert.equal(timers.size, 0);
-assert.deepEqual(syncs.at(-1), [true, false]);
-unmount();
-console.log("PASS background heartbeat lifecycle, retry cap, approval, disabled and unrelated hosts");
+notify();
+expect([], false);
+api.setKeepSession(true);
+expect(["a"], true);
+host("a", "available");
+notify();
+expect([], false);
+for (const dispose of cleanups) dispose();
+assert.equal(listeners.size + observers.size, 0);
+const before = syncs.length;
+api.setKeepSession(false);
+assert.equal(syncs.length, before);
+console.log("PASS Android session ownership, reconnect, multiple hosts, permissions, teardown");
