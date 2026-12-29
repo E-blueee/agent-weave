@@ -13,6 +13,8 @@ def check_outline(server, root):
     assert bundle.src('ui/pdf-review.js').encode() in pdf
     assert b"tdrPdfRevision(t);n=jl(t)" in pdf and b"'data-t3-page':n+1" in pdf
     assert b"tdrPdfVersions.get(f)" in pdf and b"tdrPdfVersions.get(j)" in pdf
+    assert b"tdrBindWordPage(s.current,f.numPages,p+1,d,h)" in pdf
+    assert b"el.tdrCheckWordPage=stamp=>tdrCheckWordPage(j,stamp)" in pdf
     for marker in (b'useTmReading(JSON.stringify([r,i,d.threadId,F,x]))',b'Sn=xn&&Kt,Cn=',b'Ba,{tmLine:b,tmRequest:x,',b'function finishMd(',
                    b'window.t3DocReview||(window.t3DocReview={sessions:new Map()})',
                    b'function exitSelection(){cancel();active=false;open=false;clearTip()}',

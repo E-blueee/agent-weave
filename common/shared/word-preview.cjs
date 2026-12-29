@@ -23,17 +23,22 @@
       alternatives.filter(x=>x!==name).map(family).join('')+'</accept></alias>')).join('')+'</fontconfig>'
 
   // Query the association on each open. Never execute a desktop entry or its arguments.
-  function defaultWriter(kind) {
+  async function defaultWriter(kind,signal) {
     const mime = kind === 'doc' ? 'application/msword' :
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    return new Promise(resolve => {
-      execFile('/usr/bin/xdg-mime',['query','default',mime],{timeout:2500,maxBuffer:4096},(err,out)=>{
-        const id = err ? '' : out.trim().toLowerCase()
-        if (['wps-office-wps.desktop','wps.desktop','kingsoft-wps.desktop'].includes(id)) resolve('wps')
-        else if (['libreoffice-writer.desktop','org.libreoffice.writer.desktop'].includes(id)) resolve('libreoffice')
-        else resolve(null)
-      })
+    const query = type => new Promise(resolve => {
+      execFile('/usr/bin/xdg-mime',['query','default',type],
+        {timeout:2500,maxBuffer:4096,signal,killSignal:'SIGKILL'},
+        (err,out)=>resolve(err ? null : out.trim().toLowerCase()))
     })
+    let id = await query(mime)
+    // Kylin also registers vendor-specific MIME types. Never override an explicit
+    // standard association, including a different or unsupported editor.
+    if (id === '' && !signal.aborted)
+      id = await query(kind === 'doc' ? 'application/wps-office.doc' : 'application/wps-office.docx')
+    if (['wps-office-wps.desktop','wps-office-prometheus.desktop','wps.desktop','kingsoft-wps.desktop'].includes(id)) return 'wps'
+    if (['libreoffice-writer.desktop','org.libreoffice.writer.desktop'].includes(id)) return 'libreoffice'
+    return null
   }
 
   // Reconstruct only layout preferences. Never copy session data, paths, macros,
@@ -140,11 +145,11 @@
   }
 
   function trusted(event) {
-    return event.senderFrame && event.senderFrame === event.sender.mainFrame &&
+    return !event.sender.isDestroyed?.() && event.senderFrame && event.senderFrame === event.sender.mainFrame &&
       /^t3code:\/\/app(?:\/|$)/.test(event.senderFrame.url)
   }
   ipcMain.on('aw-word-cancel', (event,id) => {
-    if (trusted(event)) active.get(event.sender.id+':'+id)?.()
+    if (trusted(event) && typeof id === 'string' && id.length <= 64) active.get(event.sender.id+':'+id)?.()
   })
   ipcMain.handle('aw-word-preview', async (event,id,bytes,kind) => {
     if (!trusted(event) || typeof id !== 'string' || id.length > 64 ||
@@ -155,30 +160,39 @@
     if (!ext) return null
     const key = event.sender.id+':'+id
     if (active.has(key) || active.size >= 3) return null
-    let cancelled = false, child
-    const stop = () => { cancelled = true; child?.kill('SIGKILL') }
+    const controller = new AbortController()
+    const {signal} = controller
+    // Free a cancelled slot synchronously. A new preview can reuse the same id
+    // before the old child closes or the old handler reaches its finally block.
+    const release = () => {
+      if (active.get(key) !== stop) return
+      active.delete(key)
+      event.sender.removeListener('destroyed',stop)
+    }
+    const stop = () => { release(); controller.abort() }
     active.set(key,stop)
     event.sender.once('destroyed',stop)
     try {
-      const preferred = await defaultWriter(kind === 'doc' || kind === 'docx' ? kind : ext)
-      if (cancelled || event.sender.isDestroyed?.() || !trusted(event)) return null
+      const preferred = await defaultWriter(kind === 'doc' || kind === 'docx' ? kind : ext,signal)
+      if (signal.aborted || !trusted(event)) return null
       const wps = preferred === 'wps' ? wpsCommand(ext) : null
       const args = wps?.args || command(ext)
       if (!args) return null
       const engine = wps ? 'wps' : 'libreoffice'
-      child = spawn('/usr/bin/bwrap',args,{env:{PATH:'/usr/bin:/bin'},
+      const child = spawn('/usr/bin/bwrap',args,{env:{PATH:'/usr/bin:/bin'},signal,
         stdio:['pipe','pipe','ignore','pipe'],timeout:60000,killSignal:'SIGKILL'})
       return await new Promise(resolve => {
         const chunks = []
         let size = 0
         child.on('error',()=>resolve(null))
         child.stdout.on('data',chunk=>{
+          if (signal.aborted) return
           size += chunk.length
           if (size > 96*1024*1024) stop()
           else chunks.push(chunk)
         })
         child.on('close',code=>{
-          const pdf = !cancelled && code === 0 && size <= 96*1024*1024 ? Buffer.concat(chunks) : null
+          const pdf = !signal.aborted && code === 0 && size <= 96*1024*1024 && trusted(event) ? Buffer.concat(chunks) : null
           resolve(pdf?.toString('ascii',0,5) === '%PDF-' ? {pdf,engine,preferred} : null)
         })
         for (const stream of [child.stdin,child.stdio[3],child.stdout]) stream.on('error',stop)
@@ -186,8 +200,7 @@
         child.stdin.end(bytes)
       })
     } finally {
-      active.delete(key)
-      event.sender.removeListener('destroyed',stop)
+      release()
     }
   })
 }

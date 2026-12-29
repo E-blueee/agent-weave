@@ -8,7 +8,9 @@ const handlers = {}, calls = []
 const register = (key,fn)=>{handlers[key]=fn}
 const frame = {url:'t3code://app/'}
 const event = {senderFrame:frame,sender:Object.assign(new EventEmitter(),{id:1,mainFrame:frame})}
-let desktop, licensed=true, mime
+let desktop, licensed=true, mime, holdLookup=false, holdConversion=false
+const queries=[]
+const vendor='wps-office-prometheus.desktop'
 const prefix = 'wps\\Application%20Settings\\'
 const allowed = ['ApplyFarEastFontsToAscii=1','PrintHiddenText=0','ConvertHighAnsiToFarEast=true',
   'OfficialModeFontReplaceFangSongFont=\\x4eff\\x5b8b','OfficialModeFontReplaceHeiTiFont=黑体',
@@ -31,15 +33,19 @@ const modules = {
       assert.equal(file,'/usr/bin/xdg-mime')
       assert.deepEqual(args.slice(0,2),['query','default'])
       mime=args[2]
-      setImmediate(cb,null,desktop)
+      assert.equal(options.killSignal,'SIGKILL')
+      queries.push({signal:options.signal,cb})
+      if (!holdLookup) setImmediate(cb,null,mime.startsWith('application/wps-office.')?vendor:desktop)
     },
-    spawn(file,args){
+    spawn(file,args,options){
       assert.equal(file,'/usr/bin/bwrap')
       assert(args.includes('--unshare-all'))
       assert(!args.includes(desktop))
       const stdin=new PassThrough(),stdout=new PassThrough(),config=new PassThrough()
       const proc=Object.assign(new EventEmitter(),{stdin,stdout,stdio:[stdin,stdout,null,config]})
-      calls.push({args,config})
+      assert.equal(options.killSignal,'SIGKILL')
+      calls.push({args,config,proc,signal:options.signal})
+      if (holdConversion) return proc
       stdin.on('finish',()=>{
         stdout.end('%PDF-test')
         setImmediate(()=>proc.emit('close',0))
@@ -49,7 +55,57 @@ const modules = {
   }
 }
 new Function('require','process',source)(name=>modules[name],{platform:'linux',resourcesPath:'/app',env})
-const open = (kind='docx')=>handlers['aw-word-preview'](event,'test',Buffer.from('504b0304','hex'),kind)
+const open = (kind='docx',id='test')=>handlers['aw-word-preview'](event,id,Buffer.from('504b0304','hex'),kind)
+const cancel = id=>handlers['aw-word-cancel'](event,id)
+const tick = ()=>new Promise(resolve=>setImmediate(resolve))
+async function testCancellation() {
+  holdLookup=true
+  const before=calls.length
+  const previous=['a','b','c'].map(id=>open('doc',id))
+  const blocked=open('doc','overflow')
+  const old=queries.slice(-3)
+  for (const id of ['a','b','c']) cancel(id)
+  assert(old.every(q=>q.signal.aborted))
+  const next=open('doc','a')
+  const replacement=queries.at(-1)
+  assert(!replacement.signal.aborted)
+  // Delayed callbacks must not spawn a converter, query the alternate MIME,
+  // or delete a new request using a previous id.
+  old[0].cb(null,desktop)
+  old[1].cb(null,'')
+  old[2].cb(Error('aborted'))
+  assert.equal(await blocked,null)
+  assert.deepEqual(await Promise.all(previous),[null,null,null])
+  assert.equal(calls.length,before)
+  assert.equal(queries.at(-1),replacement)
+  const duplicate=open('doc','a')
+  assert.equal(queries.at(-1),replacement)
+  assert.equal(await duplicate,null)
+  replacement.cb(null,desktop)
+  assert.equal((await next).engine,'wps')
+  holdLookup=false
+
+  holdConversion=true
+  const pending=open()
+  await tick()
+  const stale=calls.at(-1)
+  cancel('test')
+  assert(stale.signal.aborted)
+  const current=open()
+  stale.proc.stdout.end('%PDF-late')
+  stale.proc.emit('close',0)
+  assert.equal(await pending,null)
+  await tick()
+  const live=calls.at(-1)
+  assert(!live.signal.aborted)
+  event.sender.emit('destroyed')
+  assert(live.signal.aborted)
+  live.proc.emit('error',Error('aborted'))
+  live.proc.emit('close',1)
+  assert.equal(await current,null)
+  holdConversion=false
+  assert.equal((await open()).engine,'wps')
+}
 async function test() {
   desktop='wps-office-wps.desktop'
   assert.equal((await open()).engine,'wps')
@@ -81,7 +137,20 @@ async function test() {
   frame.url='https://example.invalid/'
   assert.equal(await open(),null)
   assert.equal(calls.length,4)
+  frame.url='t3code://app/'
+  licensed=true
+  desktop=vendor
+  assert.equal((await open()).engine,'wps')
+  assert.match(mime,/wordprocessingml/)
+  desktop=''
+  for (const kind of ['doc','docx']) {
+    assert.equal((await open(kind)).engine,'wps')
+    assert.equal(mime,'application/wps-office.'+kind)
+  }
+  desktop='wps-office-wps.desktop'
+  await testCancellation()
   assert.equal(event.sender.listenerCount('destroyed'),0)
   console.log('PASS Word association, isolation, license, fallback, cancellation and IPC scope')
 }
-test().catch(error=>{console.error(error);process.exitCode=1})
+const deadline=setTimeout(()=>{throw Error('Word adapter did not finish')},5000)
+test().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>clearTimeout(deadline))

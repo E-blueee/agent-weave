@@ -111,11 +111,11 @@
     "sha256": "95daa3780f634a669a453dc495c0b0e7a21d0173d016fb8eacaa62530d8f669b",
     "edits": [
       [572543, 572543, {"src": "pdf-review.js"}],
-      [572854, 572854, "if(s.current)delete s.current.tdrPdfVersion;"],
-      [574265, 574265, ";if(!e&&s.current)s.current.tdrPdfVersion=tdrPdfVersions.get(f)"],
+      [572854, 572854, "if(s.current){delete s.current.tdrPdfVersion;delete s.current.tdrWordSnapshot}"],
+      [574265, 574265, ";if(!e&&s.current){s.current.tdrPdfVersion=tdrPdfVersions.get(f);tdrBindWordPage(s.current,f.numPages,p+1,d,h)}"],
       [578499, 578500, ";const tdrPending=tdrPdfRevision(t);"],
       [578660, 578660, "tdrPdfVersions.set(a,await tdrPending);"],
-      [586783, 586783, "'data-tdr-pdf':'',ref:el=>{if(el)el.tdrPdfVersion=tdrPdfVersions.get(j)},"],
+      [586783, 586783, "'data-tdr-pdf':'',ref:el=>{if(el){el.tdrPdfVersion=tdrPdfVersions.get(j);if(el.closest('[data-aw-word]'))el.tdrCheckWordPage=stamp=>tdrCheckWordPage(j,stamp)}},"],
       [586961, 586961, "'data-t3-page':n+1,"]
     ]
   },
@@ -123,7 +123,7 @@
     "sha256": "5950ef06afe8c07e49e9770b0e79efe409e501bfbeb8b1740d60a7d014f8e519",
     "edits": [
       [5770, 5770, "...(globalThis.awWordPreview?{doc:`application/msword`}:{}),"],
-      [6314, 6314, "if(globalThis.awWordPreview&&e.name.toLowerCase().endsWith(`.doc`)&&[`application/x-ole-storage`,`application/cdfv2`,`application/x-msword`].includes(t))return`doc`;"]
+      [6314, 6314, "if(globalThis.awWordPreview){const name=e.name.toLowerCase();if(name.endsWith(`.doc`)&&[`application/x-ole-storage`,`application/cdfv2`,`application/x-msword`,`application/vnd.ms-word`,`application/wps-office.doc`].includes(t))return`doc`;if(name.endsWith(`.docx`)&&t===`application/wps-office.docx`)return`docx`;}"]
     ]
   },
   "OfficeFilePreview-CnhARyvF.js": {

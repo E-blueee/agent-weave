@@ -7,21 +7,40 @@ const {JSDOM} = require(process.env.JSDOM)
 const {window:w} = new JSDOM('<main></main>',{url:'https://example.invalid',pretendToBeVisual:true})
 for (const k of ['window','document','localStorage','HTMLElement','Element','Node','SVGElement','MutationObserver','getComputedStyle','location','requestAnimationFrame','cancelAnimationFrame','self']) global[k]=w[k]
 w.matchMedia=global.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}})
-const load=name=>import(pathToFileURL(path.join(process.argv[2],name)).href)
+const load=(name,query='')=>import(pathToFileURL(path.join(process.argv[2],name)).href+query)
 async function until(fn) {
   for(let i=0;i<200;i++){ if(fn())return; await new Promise(r=>setTimeout(r,15)) }
   throw Error('timeout '+fn+' '+document.body.textContent.slice(0,100))
 }
 async function test(){
+  // The classifier builds its extension map on import. Load a separate instance
+  // before exposing the Linux bridge so the two environments cannot share it.
+  const classifier='filePreview-CRPJcUtX.js'
+  const {l:withoutBridge}=await load(classifier,'?withoutBridge')
+  const docAliases=['application/wps-office.doc','application/vnd.ms-word','application/x-msword']
+  const docxAlias='application/wps-office.docx'
+  const docxMime='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  for(const mimeType of ['','application/msword',...docAliases])
+    assert.equal(withoutBridge({name:'报告.DOC',mimeType}),null,mimeType)
+  assert.equal(withoutBridge({name:'报告.DOCX',mimeType:docxAlias}),null)
+  assert.equal(withoutBridge({name:'报告.DOCX',mimeType:docxMime}),'docx')
   const requests=[],cancelled=[]
   global.awWordPreview=w.awWordPreview={
     convert:(id,bytes,kind)=>new Promise(resolve=>requests.push({id,bytes,kind,resolve})),
     cancel:id=>cancelled.push(id)
   }
-  const {l:kind}=await load('filePreview-CRPJcUtX.js')
-  for(const mimeType of ['','application/msword','application/octet-stream','application/x-ole-storage','application/cdfv2']){
-    assert.equal(kind({name:'报告.DOC',mimeType}),'doc')
+  const {l:kind}=await load(classifier)
+  for(const mimeType of ['','application/msword','application/octet-stream','application/x-ole-storage','application/cdfv2',...docAliases]){
+    assert.equal(kind({name:'报告.DOC',mimeType}),'doc',mimeType)
   }
+  for(const [ext,mime] of [...docAliases.map(m=>['doc',m]),['docx',docxAlias]]){
+    const mimeType='  '+mime.toUpperCase()+' ; charset=UTF-8'
+    assert.equal(kind({name:'报告.'+ext.toUpperCase(),mimeType}),ext,mimeType)
+    for(const name of ['报告.'+ext+'.txt', '报告.'+(ext==='doc'?'docx':'doc'), '报告.xlsx'])
+      assert.equal(kind({name,mimeType}),null,name+' '+mimeType)
+  }
+  assert.equal(kind({name:'报告.docx',mimeType:docxAlias}),'docx')
+  assert.equal(kind({name:'报告.docx',mimeType:docxMime}),'docx')
   for(const ext of ['docx','pptx','xlsx']) assert.equal(kind({name:'report.'+ext}),ext)
   assert.equal(kind({name:'doc.txt'}),null)
   const {gR,lR}=await load('diffRendering-DymrpUg7.js')

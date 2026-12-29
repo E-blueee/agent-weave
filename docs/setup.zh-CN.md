@@ -12,7 +12,9 @@
 
 ### Linux 的 Word 预览
 
-打开 DOC 或 DOCX 时，Linux 桌面端分别查询这两种格式的系统默认应用。支持 WPS 文字和 LibreOffice Writer。预览上方显示排版引擎。Weave 在离线隔离环境里打开文档副本并生成临时 PDF，无需手动导出。关闭预览后释放临时版面。框选的页码、截图和文字取自当前页面，批注指向原 Word 文件。切换排版后要重新框选。
+打开 DOC 或 DOCX 时，Linux 桌面端分别查询这两种格式的系统默认应用。支持 WPS 文字和 LibreOffice Writer。预览上方显示排版引擎。Weave 在离线隔离环境里打开文档副本并生成临时 PDF，无需手动导出。关闭预览后释放临时版面。框选的页码、截图和文字取自当前页面，批注指向原 Word 文件。
+
+关闭预览后，在同一窗口和对话中重新打开原文件，可以继续提交未发送的批注。若临时 PDF 有变化，Weave 会核对原文件、总页数和框选所在页的画面。原文或页面变化、无法核对时，需要重新框选。批注只暂存在窗口内存中，重启客户端前请先提交。
 
 - 两种引擎均需要支持 `--size` 和用户命名空间的 bubblewrap。转换上限 50 MiB，超时 60 秒。
 - WPS 需要标准路径下的 Linux WPS 文字、xdg-utils、Xvfb、xauth、dbus-run-session、fontconfig 和带 pip 的系统 Python 3。首次使用请先自行完成 WPS 初始设置，将 DOC、DOCX 的默认应用设为 WPS，再以普通用户运行 [linux/setup-word-preview.sh](../linux/setup-word-preview.sh)。脚本只在用户目录安装 pywpsrpc 2.3.3，需有匹配的二进制包。不会更换默认应用或接管已打开的 WPS 窗口。

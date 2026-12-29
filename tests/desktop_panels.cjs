@@ -121,7 +121,7 @@ module.exports=async function(w,X,app){
  assert.equal(q('.tdr-layer').children.length,0);
  console.log('PASS update controls, Markdown reopen, virtual scrollbar, wheel, edge scroll, reverse spans, cancel, single-Escape exit');
 
- const revision=eval(src('ui/pdf-review.js')+'\ntdrPdfRevision');
+ const [revision,bindWordPage,checkWordPage]=eval(src('ui/pdf-review.js')+'\n[tdrPdfRevision,tdrBindWordPage,tdrCheckWordPage]');
  const bytes=Uint8Array.of(37,80,68,70).buffer;
  const pending=revision(bytes);
  structuredClone(bytes,{transfer:[bytes]});
@@ -236,18 +236,28 @@ module.exports=async function(w,X,app){
 
  // Converted Word uses the PDF canvas revision for geometry, but the Word path for edits.
  const wordFile='D:/示例/测试.doc';
- app.render(h('div',{id:'review'},h(DocBar,{path:wordFile,thread,key:'doc'}),
+ const showWord=()=>app.render(h('div',{id:'review'},h(DocBar,{path:wordFile,thread,key:'doc'}),
     h('div',{'data-aw-word':'wps','data-tdr-office':''},h('div',{'data-tdr-pdf':''}))));
+ showWord();
  await until(()=>q('[data-aw-word] [data-tdr-pdf]')&&q('.tdr-mode'));
  const preview=q('[data-tdr-pdf]');
  q('.tdr-bar').getBoundingClientRect=()=>box(0,40);
  q('[data-aw-word]').tdrReviewBytes=Uint8Array.of(1,2,3).buffer;
  preview.tdrPdfVersion=nextVersion;
  preview.append(pdfPage);
- w.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},drawImage(){}});
+ w.HTMLCanvasElement.prototype.getContext=function(){
+   return {fillRect(){},drawImage(){},getImageData:()=>({data:Uint8ClampedArray.of(this.pixel,2,3,255)})}
+ };
+ canvas.pixel=41;
+ const viewport={scale:1.25,width:150,height:75,rotation:0};
+ bindWordPage(canvas,3,2,viewport,2);
  q('.tdr-mode').click();
  dragPdf();assert(q('.tdr-editor').hidden);
  canvas.tdrPdfVersion=nextVersion;
+ const wordBytes=q('[data-aw-word]').tdrReviewBytes;
+ delete q('[data-aw-word]').tdrReviewBytes;
+ dragPdf();assert(q('.tdr-editor').hidden);
+ q('[data-aw-word]').tdrReviewBytes=wordBytes;
  dragPdf();assert.match(q('.tdr-info').textContent,/第 2 页/);
  q('.tdr-input').value='revise';q('.tdr-input').dispatchEvent(new w.Event('input'));q('.tdr-save').click();
  q('.tdr-count').click();q('.tdr-check input').click();q('.tdr-count').click();
@@ -255,13 +265,46 @@ module.exports=async function(w,X,app){
  q('.tdr-stage').click();
  await until(()=>q('.tdr-tip').textContent.includes('排版已变化'));
  assert.equal(sent.length,1);
- preview.tdrPdfVersion=nextVersion;
+ // Reopen the same file with a different temporary PDF revision. Page 2
+ // isn't visible and must be checked at its original zoom and pixel ratio.
+ app.render(h('div',{id:'review'}));
+ await until(()=>!q('.tdr-mode'));
+ showWord();
+ await until(()=>q('[data-aw-word] [data-tdr-pdf]')&&q('.tdr-mode'));
+ const fresh=q('[data-tdr-pdf]');
+ fresh.tdrPdfVersion=pdfVersion;
+ let renders=0,pixel=42;
+ const reopened={numPages:3,async getPage(index){
+   assert.equal(index,2);
+   return {
+     getViewport({scale}){assert.equal(scale,viewport.scale);return viewport},
+     render(options){
+       assert.deepEqual(options.transform,[2,0,0,2,0,0]);
+       assert.equal(options.canvas.width,300);
+       assert.equal(options.canvas.height,150);
+       options.canvas.pixel=pixel;renders++;
+       return {promise:Promise.resolve()}
+     }
+   }
+ }};
+ fresh.tdrCheckWordPage=stamp=>checkWordPage(reopened,stamp);
+ q('[data-aw-word]').tdrReviewBytes=Uint8Array.of(1,2,4).buffer;
+ q('.tdr-stage').click();
+ await until(()=>q('.tdr-tip').textContent.includes('文档已刷新'));
+ assert.equal(renders,0);
+ q('[data-aw-word]').tdrReviewBytes=Uint8Array.of(1,2,3).buffer;
+ q('.tdr-stage').click();
+ await until(()=>q('.tdr-tip').textContent.includes('排版已变化'));
+ assert.equal(renders,1);
+ assert.equal(sent.length,1);
+ pixel=41;
  q('.tdr-stage').click();
  await until(()=>sent.length===2);
+ assert.equal(renders,2);
  assert.equal(sent[1][1],wordFile);
  assert.match(sent[1][2],/Example/);
  w.HTMLCanvasElement.prototype.getContext=originalContext;
- console.log('PASS Word layout revision, stale canvas rejection and source dispatch');
+ console.log('PASS Word reopen, identical page with new PDF, changed source, changed pixels and stale canvas rejection');
 
  const threadSource=src('ui/ThreadRouteView-30.js');
  const tdrHelpers=eval('(function(){'+threadSource.slice(

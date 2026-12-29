@@ -90,7 +90,8 @@ const T3DocBar=(()=>{
    const pdf=/\.pdf$/i.test(file);
    const hintText=md?'拖框贴边滚动 · 或点起点，滚动后点终点 · Esc 退出':'拖动框选 · 贴边或滚轮滚动 · Esc 退出';
    const binary=()=>pdf?root.querySelector('[data-tdr-pdf]')?.tdrPdfVersion:root.querySelector('[data-tdr-office]')?.tdrReviewBytes;
-   const wordLayout=()=>root.querySelector('[data-aw-word] [data-tdr-pdf]')?.tdrPdfVersion;
+   const wordView=()=>root.querySelector('[data-aw-word] [data-tdr-pdf]');
+   const wordLayout=()=>wordView()?.tdrPdfVersion;
    const session=memory.get(storeKey)||{notes:[],images:true};
    const notes=session.notes;
    function remember(){
@@ -169,8 +170,15 @@ const T3DocBar=(()=>{
      const version=pdf?raw:await tdrVersion(md?source:raw);
      const snapshot=notes.slice();
      const versions=await Promise.all(snapshot.map(n=>n.version));
-     if(snapshot.some(n=>n.layout!==layout))throw Error('Word 排版已变化，请核对并重新框选');
-     if(versions.some(v=>pdf?(!v||v!==version):(v&&v!==version)))throw Error('文档已刷新，请核对并重新框选变化的区域');
+     if(versions.some(v=>(pdf||layout)?(!v||v!==version):(v&&v!==version)))throw Error('文档已刷新，请核对并重新框选变化的区域');
+     // Recheck a reopened Word preview only after verifying its source. Reuse
+     // one check per captured canvas and render sequentially to bound memory.
+     const changed=new Set(snapshot.filter(n=>n.layout!==layout).map(n=>n.wordPage));
+     for(const page of changed){
+       if(ac.signal.aborted||raw!==binary()||layout!==wordLayout())throw Error('对话或文档已变化，请核对后提交');
+       if(!layout||!version||!page||!await wordView()?.tdrCheckWordPage?.(page))
+         throw Error('Word 排版已变化或无法核对，请重新框选');
+     }
      const hints=pdf?[]:await tdrLocations(file,snapshot,raw,source).catch(()=>[]);
      const summary=prompt(file,snapshot,hints);
      const withImages=session.images&&snapshot.some(n=>n.pic);
@@ -423,7 +431,7 @@ const T3DocBar=(()=>{
      const x=e.clientX,y=e.clientY;
      const canvas=page.querySelector(':scope > canvas');
      const paged=pdf||page.closest('[data-aw-word]');
-     if(!md&&(!canvas?.width||(paged&&(!canvas.tdrPdfVersion||canvas.tdrPdfVersion!==(pdf?binary():wordLayout()))))){notice('请等页面加载完成再框选');return}
+     if(!md&&(!canvas?.width||(paged&&(!binary()||!canvas.tdrPdfVersion||canvas.tdrPdfVersion!==(pdf?binary():wordLayout()))))){notice('请等页面加载完成再框选');return}
      clearTip();
      if(md){
        if(!drag){
@@ -497,7 +505,8 @@ const T3DocBar=(()=>{
      if(!regions.length)return;
      const label='第 '+page.dataset.t3Page+(ppt?' 张幻灯片':' 页');
      const quote=pieces.filter(Boolean).join(' ').slice(0,610);
-     edit({uid:Date.now()+'-'+Math.random(),label,quote,pic,regions,layout,version:pdf?version:tdrVersion(binary()),text:''});
+     const wordPage=layout?page.querySelector(':scope > canvas')?.tdrWordSnapshot?.():undefined;
+     edit({uid:Date.now()+'-'+Math.random(),label,quote,pic,regions,layout,wordPage,version:pdf?version:tdrVersion(binary()),text:''});
      if(!md&&!pic)notice('此处无法截图，已保留页码与位置');
    }
    on(window,'tdr-reload-preview',({detail})=>{
