@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Linux 和 Windows 支持 DOC、DOCX 原生预览、兼容预览和跨页框选。提交批注前重新读取原文。原文变化或读取失败时保留批注并阻止提交，成功后仅清除本次发送的批注。
+- Linux and Windows support native and compatibility previews for DOC and DOCX with selections across pages. The viewer rereads the source before sending. Changed or unavailable files keep annotations pending. A successful send clears only the annotations it included.
+
 ## Android 0.3.4 p20
 
 - 开启「后台保持连接」后，切回应用时优先复用现有连接。短暂断网后在后台自动重试，修复重试等待时间异常和后台服务过早停止的问题。

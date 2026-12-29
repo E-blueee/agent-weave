@@ -47,6 +47,21 @@ async function test(){
   const React=gR(),root=lR().createRoot(document.querySelector('main'))
   const {t:View}=await load('OfficeFilePreview-CnhARyvF.js')
   const open=ext=>root.render(React.createElement(View,{kind:ext,src:'data:application/octet-stream,'+ext,name:'test.'+ext}))
+  async function verifySource(original){
+    const recheck=document.querySelector('[data-aw-word]').tdrCheckWordSource
+    const ac=new AbortController()
+    assert(await recheck(ac.signal))
+    const fetchFile=global.fetch
+    try {
+      global.fetch=async (url,options)=>{
+        assert.equal(options.cache,'no-store')
+        return new Response(original.toUpperCase()) // same length, different contents
+      }
+      assert.equal(await recheck(ac.signal),false)
+      global.fetch=async ()=>new Response('doc',{status:404})
+      await assert.rejects(recheck(ac.signal))
+    } finally {global.fetch=fetchFile}
+  }
   open('doc')
   await until(()=>requests.length===1)
   open('docx')
@@ -57,6 +72,7 @@ async function test(){
   requests[1].resolve({pdf:new Uint8Array([2]),engine:'wps',preferred:'wps'})
   await until(()=>document.querySelector('output'))
   assert.match(document.querySelector('[data-aw-word="wps"]').textContent,/WPS/)
+  await verifySource('docx')
   const url=document.querySelector('output').textContent
   assert.deepEqual([...new Uint8Array(await (await fetch(url)).arrayBuffer())],[2])
   assert.equal(Buffer.from(document.querySelector('[data-tdr-office]').tdrReviewBytes).toString(),'docx')
@@ -73,6 +89,7 @@ async function test(){
   requests[3].resolve({engine:'wps',pages:[[595,841]]})
   await until(()=>document.querySelector('[data-t3-page="1"]'))
   assert.match(document.body.textContent,/WPS 原生/)
+  await verifySource('docx')
   assert.equal(document.querySelector('output'),null)
   assert.equal(Buffer.from(document.querySelector('[data-tdr-office]').tdrReviewBytes).toString(),'docx')
   document.querySelector('button[title*="PDF"]').click()
@@ -91,6 +108,7 @@ async function test(){
   requests[6].resolve({pdf:new Uint8Array([2]),engine:'wps',preferred:'wps'})
   await until(()=>document.querySelector('output'))
   assert.match(document.body.textContent,/原生预览不可用/)
+  await verifySource('docx')
   w.awWordPreview.windows=true
   open('doc')
   await until(()=>requests.length===8)
@@ -99,19 +117,7 @@ async function test(){
   await until(()=>document.querySelector('[data-aw-word="word"] [data-t3-page="2"]'))
   assert.match(document.body.textContent,/Microsoft Word 原生/)
   assert.doesNotMatch(document.body.textContent,/WPS|备用引擎/)
-  const recheck=document.querySelector('[data-aw-word]').tdrCheckWordSource
-  const ac=new AbortController()
-  assert(await recheck(ac.signal))
-  const fetchFile=global.fetch
-  try {
-    global.fetch=async (url,options)=>{
-      assert.equal(options.cache,'no-store')
-      return new Response('dOc') // same length, different contents
-    }
-    assert.equal(await recheck(ac.signal),false)
-    global.fetch=async ()=>new Response('doc',{status:404})
-    await assert.rejects(recheck(ac.signal))
-  } finally {global.fetch=fetchFile}
+  await verifySource('doc')
   assert.equal(document.querySelector('output'),null)
   document.querySelector('button[title*="PDF"]').click()
   await until(()=>requests.length===9)

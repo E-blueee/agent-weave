@@ -30,7 +30,7 @@ function awWordView(props) {
     let url, pending = false, live = false
     async function load() {
       const source = await awReadWord(src,controller.signal,50*1024*1024,
-        {sizeBytes,cache:bridge.windows?'no-store':undefined})
+        {sizeBytes,cache:'no-store'})
       if (controller.signal.aborted) return
       pending = true
       const {pdf,engine,preferred,pages} = await bridge.convert(id,new Uint8Array(source),kind,direct?'pages':'pdf') || {}
@@ -81,7 +81,7 @@ function awWordView(props) {
       node.tdrReviewBytes=result.source
       // A saved edit in another window need not remount the active preview.
       // Reuse the authorized file URL. Never send a file path to the worker.
-      if(bridge.windows)node.tdrCheckWordSource=async signal=>{
+      node.tdrCheckWordSource=async signal=>{
         const fresh=await awReadWord(src,AbortSignal.any([signal,AbortSignal.timeout(15000)]),
           50*1024*1024,{cache:'no-store'})
         if(fresh.byteLength!==result.source.byteLength)return false

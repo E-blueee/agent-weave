@@ -138,11 +138,13 @@
   "OpenXmlOfficeViewer-ai5rQFji.js": {
     "sha256": "205cb65c97370fe0a8b66e868efc6b7280fa7ad4847c982cafb0082abf063ace",
     "edits": [
+      [0, 0, {"src": "word-source.js"}],
       [0, 0, {"src": "review-revision.js"}],
       [1921, 1921, "let tdrOriginal;"],
       [2671, 2680, "j({...e.data,tdrOriginal})"],
+      [2748, 2748, "cache:e.kind==='docx'?'no-store':undefined,"],
       [2777, 2781, "async t=>{if(!n.signal.aborted&&e.kind!=='xlsx')tdrOriginal=await tdrSourceRevision(t,n.signal);"],
-      [5481, 5481, "\"data-tdr-office\":\"\",ref:node=>{if(node){node.tdrReviewBytes=A.bytes;node.tdrReviewVersion=A.tdrOriginal}},"]
+      [5481, 5481, "\"data-tdr-office\":\"\",ref:node=>{if(node){node.tdrReviewBytes=A.bytes;node.tdrReviewVersion=A.tdrOriginal;tdrBindWordSource(node,e,A.tdrOriginal,h,m)}},"]
     ]
   },
   "ReadOnlyThreadTimeline-CiBrpDmJ.js": {

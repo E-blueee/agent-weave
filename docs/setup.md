@@ -34,7 +34,9 @@ Linux checks the default handler separately for DOC and DOCX. With WPS Writer as
 
 The native viewer loads visible pages and their neighbors on demand. Each temporary 144 DPI page image is removed after reading. Closing or switching previews ends the isolated session. Choose “Compatibility” for text selection. This mode also opens automatically if native rendering fails. WPS or LibreOffice Writer streams a temporary PDF to the viewer and exits, releasing the temporary filesystem. Closing or switching previews revokes the preview URL. Reopening or refreshing the document runs layout again.
 
-You can reopen a file in the same window and conversation to submit pending annotations. Submission waits up to 12 seconds for the preview to load. If it times out, your notes stay available for retry. Weave checks the original file contents and the appearance of selected pages. If you switch modes, switch back to the one used to make the selection before sending. Select again if the source or layout changed.
+You can reopen a file in the same window and conversation to submit pending annotations. Submission waits up to 12 seconds for the preview to load. If it times out, your notes stay available for retry. If you switch modes, switch back to the one used to make the selection before sending.
+
+Native and compatibility previews check the appearance of selected pages. All Word previews, including the built-in DOCX viewer, reread the original file without using the browser cache before sending. If the read fails or the contents have changed, your notes stay pending. Retry after restoring access, or refresh an edited document and select again. A successful submission clears only the notes sent.
 
 Drag forward or backward across up to eight consecutive pages in Word or PDF. Each page has its own coordinates and a page label on the optional screenshot. Wait for missing pages to load or split longer sections into several notes.
 

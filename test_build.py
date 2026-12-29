@@ -16,10 +16,12 @@ def check_outline(server, root):
         assert bundle.src('ui/review-revision.js').encode() in view
         assert view.index(b'await tdrSourceRevision(t,') < view.index(transfer)
     worker = server.read(bundle.PREFIX+'officePreview.worker-B520FoQq.js')
+    source_check = bundle.src('ui/word-source.js').encode()
+    assert source_check in office and b'tdrBindWordSource(node,e,A.tdrOriginal,h,m)' in office
     setup = b"globalThis.self={addEventListener(k,f){if(k==='message')this.onmessage=f}};\n"
     subprocess.run(['node','--input-type=module','-'], check=True, timeout=15, cwd=ROOT,
                    input=setup+worker+b'\n'+bundle.src('ui/review-revision.js').encode()+b'\n'
-                   +(ROOT/'tests/office_revision.mjs').read_bytes())
+                   +source_check+b'\n'+(ROOT/'tests/office_revision.mjs').read_bytes())
     assert b"'data-t3-page':n+1" in pdf
     assert b'j({...e.data,tdrOriginal})' in office and b'node.tdrReviewVersion=A.tdrOriginal' in office
     assert b"tdrPdfVersions.get(f)" in pdf and b"tdrPdfVersions.get(j)" in pdf

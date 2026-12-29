@@ -30,6 +30,24 @@
     assert.equal(typeof b.preview,'string')
     assert.notEqual(a.preview,b.preview)
     assert.equal(a.version,b.version)
+    const node={tdrCheckWordSource:()=>true}
+    let current=original
+    tdrBindWordSource(node,{kind,src:'test'},a.version,async (url,deadline,limit,opts)=>{
+      deadline.throwIfAborted()
+      assert.equal(url,'test')
+      assert.equal(limit,4096)
+      assert.equal(opts.cache,'no-store')
+      if(!current)throw Error('unavailable')
+      return current
+    },()=>4096)
+    if(kind==='docx'){
+      assert(await node.tdrCheckWordSource(signal))
+      current=changed
+      assert.equal(await node.tdrCheckWordSource(signal),false)
+      current=null
+      await assert.rejects(node.tdrCheckWordSource(signal),/unavailable/)
+      await assert.rejects(node.tdrCheckWordSource(AbortSignal.abort()),{name:'AbortError'})
+    }else assert.equal(node.tdrCheckWordSource,undefined)
     assert.notEqual(a.version,(await open(changed)).version)
   }
   mock.timers.reset()
