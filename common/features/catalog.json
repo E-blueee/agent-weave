@@ -15,6 +15,8 @@
     "common/ui/word-preview.js",
     "common/ui/review-revision.js",
     "tests/office_revision.mjs",
+    "tests/review_refresh.cjs",
+    "tests/review_dispatch.cjs",
     "linux/wps_preview.py",
     "linux/setup-word-preview.sh",
     "tests/word_engine.cjs",

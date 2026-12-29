@@ -178,6 +178,92 @@ module.exports=async function(w,X,app){
  assert.deepEqual(note.左上至右下,['0%','5%','90%','50%']);
  console.log('PASS PDF readiness, virtual pages, reverse selection, revision guard and review dispatch');
 
+ // A page break is part of one selection. Check ordered regions and the
+ // actual images passed to the composite, including a virtualized start.
+ {
+  const proto=w.HTMLCanvasElement.prototype,originalBlob=proto.toBlob;
+  const captions=[];
+  proto.getContext=function(){return {
+   fillRect(){},scale(){},fillText(text){captions.push(text)},
+   drawImage:image=>{this.drawnFrom=image.pageId??image.drawnFrom}
+  }};
+  proto.toBlob=done=>done(new Blob(['test'],{type:'image/png'}));
+  const current=()=>[...w.t3DocReview.sessions.get(JSON.stringify(['here','sample'])).values()][0];
+  const show=async(path,layout)=>{
+   const pdf=h('div',{'data-tdr-pdf':'',style:{overflowY:'auto'}});
+   app.render(h('div',{id:'review'},h(DocBar,{path,thread,key:path+layout}),
+    path.endsWith('.pdf')?pdf:h('div',{'data-aw-word':'wps','data-tdr-office':''},pdf)));
+   await until(()=>q('[data-tdr-pdf]')&&q('.tdr-mode')&&current().path===path);
+   q('.tdr-bar').getBoundingClientRect=()=>box(0,40);
+   const viewer=q('[data-tdr-pdf]');
+   viewer.getBoundingClientRect=()=>box(40,300);
+   viewer.tdrPdfVersion=layout;
+   if(q('[data-aw-word]'))q('[data-aw-word]').tdrReviewBytes=Uint8Array.of(1,2,3).buffer;
+   viewer.replaceChildren();
+   q('.tdr-mode').click();
+   return viewer
+  };
+  const place=(viewer,index,top)=>{
+   const page=d.createElement('div'),canvas=d.createElement('canvas');
+   canvas.pageId=index;canvas.tdrPdfVersion=viewer.tdrPdfVersion;
+   canvas.tdrWordSnapshot=()=>({page:index});
+   page.dataset.t3Page=String(index);page.getBoundingClientRect=()=>box(top,140);
+   page.append(canvas);viewer.append(page);return page
+  };
+  const save=()=>{
+   assert.equal(q('.tdr-editor').hidden,false);
+   q('.tdr-input').value='跨页';q('.tdr-input').dispatchEvent(new w.Event('input'));q('.tdr-save').click()
+  };
+  const viewer=await show('pages.pdf','v1');
+  const first=place(viewer,1,40),second=place(viewer,2,200);
+  pointer(first,'down',50,110);pointer(root,'move',450,270);
+  await until(()=>d.querySelectorAll('.tdr-box').length===2);
+  pointer(root,'up',450,270);save();
+  const payload=await current().prepare(()=>true);
+  const multi=JSON.parse(payload.summary.split('\n')[3]);
+  assert.equal(multi.位置,'第 1–2 页');
+  assert.deepEqual(multi.分页选区,[
+   {页码:1,左上至右下:['10%','50%','90%','100%']},
+   {页码:2,左上至右下:['10%','0%','90%','50%']}
+  ]);
+  assert.deepEqual(payload.snapshot[0].pagePics.map(p=>p.drawnFrom),[1,2]);
+  assert.deepEqual(captions,['#1    第 1 页','#1    第 2 页']);
+  assert(payload.img?.size);
+  current().complete(payload.snapshot);q('.tdr-mode').click();
+  second.dataset.t3Page='3';
+  pointer(first,'down',50,110);pointer(root,'up',450,270);
+  assert(q('.tdr-editor').hidden);assert.match(q('.tdr-tip').textContent,/第 2 页未就绪/);
+  second.dataset.t3Page='9';
+  pointer(first,'down',50,110);pointer(root,'up',450,270);
+  assert(q('.tdr-editor').hidden);assert.match(q('.tdr-tip').textContent,/最多框选 8 页/);
+  second.dataset.t3Page='2';
+  pointer(first,'down',50,110);
+  first.getBoundingClientRect=()=>box(-200,140);
+  first.querySelector('canvas').width=0;
+  pointer(root,'up',450,270);save();
+  assert.deepEqual((await current().prepare(()=>true)).snapshot[0].pagePics.map(p=>p.drawnFrom),[1,2]);
+  const word=await show('pages.doc','v2');
+  const third=place(word,3,200);
+  click(third,450,270);third.remove();
+  place(word,2,200);
+  const a=place(word,1,40);
+  click(a,50,110);save();
+  const reverse=(await current().prepare(()=>true)).snapshot[0];
+  assert.deepEqual(reverse.wordPages.map(s=>s.page),[1,2,3]);
+  assert.deepEqual(reverse.pagePics.map(p=>p.drawnFrom),[1,2,3]);
+  assert.deepEqual(reverse.regions[1].rect,[.1,0,.9,1]);
+  const checked=[];
+  word.tdrPdfVersion='v3';
+  word.tdrCheckWordPage=async stamp=>{checked.push(stamp.page);return stamp.page!==2};
+  await assert.rejects(current().prepare(()=>true),/排版已变化/);
+  assert.deepEqual(checked,[1,2]);
+  assert.equal(current().status().notes,1);
+  app.render(h('div',{id:'review'}));
+  await until(()=>!q('.tdr-mode'));
+  proto.getContext=originalContext;proto.toBlob=originalBlob;
+  console.log('PASS cross-page PDF/Word, reverse pinned drag, virtualized start, snapshots, page labels, gaps and changed middle page')
+ }
+
  app.render(h('div',{id:'review'},h(DocBar,{path:'D:/示例/稿件.DOCX',thread,key:'docx'}),
      h('div',{id:'office',style:{overflowY:'auto'},'data-tdr-office':''})));
  await until(()=>q('[data-tdr-office]')&&q('.tdr-mode'));
@@ -501,4 +587,116 @@ module.exports=async function(w,X,app){
  assert.equal(restored.status().notes,1);
  assert(!restored.status().busy);
  console.log('PASS multi-note dispatch, late acknowledgement, remount, failure, retry and other document isolation');
+ // Pending edits survive a refresh. Never accept the stale frame just
+ // because it is visible until a new set of Word pages has loaded.
+ {
+   const path='mixed.docx',requests=[];
+   let reloads=0;
+   const reload=()=>{reloads++};
+   composer.current.submitDocReview=async (...args)=>{requests.push(args);return 'sent'};
+   const show=async n=>{
+     app.render(h('div',{id:'review'},h(DocBar,{path,thread,reload}),
+       h('div',{'data-aw-word':'wps','data-tdr-office':'',key:n},h('div',{'data-tdr-pdf':''}))));
+     await until(()=>q('[data-aw-word]')&&session().path===path&&!q('[data-aw-word]').tdrReviewBytes);
+     q('.tdr-bar').getBoundingClientRect=()=>box(0,40);
+     q('[data-aw-word]').tdrReviewBytes=Uint8Array.of(80,75,n).buffer;
+     const view=q('[data-tdr-pdf]');
+     view.tdrPdfVersion=canvas.tdrPdfVersion=String(n);
+     view.append(pdfPage);layer.textContent='Version '+n;
+     w.HTMLCanvasElement.prototype.getContext=function(){
+       return {fillRect(){},drawImage(){},getImageData:()=>({data:Uint8ClampedArray.of(n,2,3,255)})}
+     };
+     bindWordPage(canvas,3,2,viewport,2)
+   };
+   const save=msg=>{
+     if(q('.tdr-mode').getAttribute('aria-pressed')==='false')q('.tdr-mode').click();
+     dragPdf();assert(!q('.tdr-editor').hidden);
+     q('.tdr-input').value=msg;q('.tdr-input').dispatchEvent(new w.Event('input'));q('.tdr-save').click()
+   };
+   const notify=()=>w.dispatchEvent(new w.CustomEvent('tdr-reload-preview',{
+     detail:{key:JSON.stringify(['here','sample']),path}
+   }));
+   await show(1);save('old text');
+   q('.tdr-count').click();q('.tdr-check input').click();q('.tdr-count').click();
+   notify();assert.equal(reloads,1);
+   q('.tdr-stage').click();
+   await until(()=>!session().status().busy);
+   assert.equal(requests.length,0);
+   assert((await central()).blocked);
+   assert.equal(session().status().notes,1);
+   await show(2);save('new text');
+   q('.tdr-stage').click();
+   await until(()=>!session().status().busy);
+   assert.equal(requests.length,0);
+   assert.equal(session().status().notes,2);
+   assert.equal(d.querySelectorAll('.tdr-issue').length,1);
+   assert.match(q('.tdr-issue').textContent,/文档已刷新/);
+   q('.tdr-valid').click();
+   await until(()=>!session().status().busy);
+   assert.equal(requests.length,1);assert.match(requests[0][2],/new text/);
+   assert.doesNotMatch(requests[0][2],/old text/);
+   assert.equal(session().status().notes,1);
+   q('.tdr-relocate').click();
+   assert((await central()).blocked);
+   dragPdf();
+   assert.equal(q('.tdr-input').value,'old text');
+   q('.tdr-x').click();
+   assert.equal(session().status().notes,1);
+   q('.tdr-count').click();q('.tdr-relocate').click();
+   dragPdf();assert.equal(q('.tdr-input').value,'old text');
+   q('.tdr-save').click();assert.equal(session().status().notes,1);
+   const fixed=await central();
+   assert.match(fixed.payload.summary,/old text/);
+   assert.match(fixed.payload.summary,/Version 2/);
+   assert.doesNotMatch(fixed.payload.summary,/Version 1/);
+   tdrAccepted(fixed.ticket,'fixed-id');
+   assert.equal(session().status().notes,0);
+   q('.tdr-mode').click();dragPdf();
+   q('.tdr-input').value='草稿';q('.tdr-input').dispatchEvent(new w.Event('input'));
+   notify();await show(3);
+   assert.equal(reloads,2);
+   assert.equal(q('.tdr-input').value,'草稿');
+   q('.tdr-save').click();assert((await central()).blocked);
+   w.HTMLCanvasElement.prototype.getContext=originalContext;
+   console.log('PASS refresh barrier, stale selection, explicit partial send, relocate/cancel, preserve pending editor')
+ }
+ {
+   for(let i=1;i<=17;i++){
+     const c=await openDoc('many-'+i+'.md'),initial=c.status().generation;
+     await addNote('draft '+i);
+     assert(c.status().generation>initial)
+   }
+   const c=await openDoc('many-1.md');
+   assert.equal(c.status().notes,1);
+   assert.match((await c.prepare(()=>true)).summary,/draft 1/);
+   assert.equal((await openDoc('many-17.md')).status().notes,1);
+   console.log('PASS no silent eviction after 17 annotated files')
+ }
+ {
+   let loads=0;
+   const path='late.md',reload=()=>++loads;
+   const render=(epoch,pending,source='Opening\nTarget\nClosing')=>app.render(
+     h('div',{id:'review'},h(DocBar,{path,thread,epoch,pending,source,reload}),
+       h('div',{id:'scroll',style:{overflowY:'auto'}})));
+   await closePreview();render(0,false);await until(()=>q('.tdr-mode'));
+   q('.tdr-bar').getBoundingClientRect=()=>box(0,40);
+   q('#scroll').getBoundingClientRect=()=>box(40,300);
+   await addNote('one');
+   const dispatch=target=>w.dispatchEvent(new w.CustomEvent('tdr-reload-preview',{
+     detail:{key:JSON.stringify(['here','sample']),path:target}
+   }));
+   dispatch('other.md');assert.equal(loads,0);
+   dispatch(path);assert.equal(loads,1);
+   const current=session();
+   await assert.rejects(current.prepare(()=>true),/更新预览/);
+   render(1,true);await tick();await tick();
+   await assert.rejects(current.prepare(()=>true),/更新预览/);
+   render(1,false);await tick();await tick();
+   const unchanged=await current.prepare(()=>true);
+   assert.match(unchanged.summary,/one/);
+   dispatch(path);render(2,false,'Changed');await tick();await tick();
+   await assert.rejects(current.prepare(()=>true),/文档已刷新/);
+   assert.equal(current.status().notes,1);
+   console.log('PASS pending Markdown reload, unchanged source, changed revision and unrelated event')
+ }
 };

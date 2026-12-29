@@ -96,7 +96,7 @@
       [
         98186,
         98329,
-        "=(0,$.jsxs)(`div`,{className:Mr+\" relative\",'data-rx-file':Z,'data-rx-thread':d?.threadId,ref:n=>{if(n)n.__rxSource=G.data?.contents},onKeyDownCapture:dn&&!Sn&&An?ev=>{if((ev.ctrlKey||ev.metaKey)&&!ev.altKey&&!ev.shiftKey&&ev.key.toLowerCase()==='s'){ev.preventDefault();ev.stopPropagation();Yi.flushMarkdown({environmentId:r,cwd:i,relativePath:F})}}:undefined,children:[Nr,Z&&!l&&d&&(/\\.(pptx|docx?|pdf)$/i.test(Z)||(Sn&&/\\.(md|mdx|markdown|mdown|mkd)$/i.test(Z)))?X.createElement(T3DocBar,{key:JSON.stringify([d.environmentId,d.threadId,Z]),path:Z,thread:d,source:Sn?G.data?.contents:undefined,reload:()=>{Qe||Xe||Ge||G.refresh(),ct(Ka)}}):null,Pr]})"
+        "=(0,$.jsxs)(`div`,{className:Mr+\" relative\",'data-rx-file':Z,'data-rx-thread':d?.threadId,ref:n=>{if(n)n.__rxSource=G.data?.contents},onKeyDownCapture:dn&&!Sn&&An?ev=>{if((ev.ctrlKey||ev.metaKey)&&!ev.altKey&&!ev.shiftKey&&ev.key.toLowerCase()==='s'){ev.preventDefault();ev.stopPropagation();Yi.flushMarkdown({environmentId:r,cwd:i,relativePath:F})}}:undefined,children:[Nr,Z&&!l&&d&&(/\\.(pptx|docx?|pdf)$/i.test(Z)||(Sn&&/\\.(md|mdx|markdown|mdown|mkd)$/i.test(Z)))?X.createElement(T3DocBar,{key:JSON.stringify([d.environmentId,d.threadId,Z]),path:Z,thread:d,source:Sn?G.data?.contents:undefined,epoch:st,pending:!!(G.isPending||G.error),reload:()=>{Qe||Xe||Ge||G.refresh(),ct(Ka)}}):null,wn?X.createElement(X.Fragment,{key:st},Pr):Pr]})"
       ],
       [
         105598,
@@ -209,6 +209,7 @@
         134417,
         "if(fe?.tdr){\n  const error=tdrValidate(fe.tdr,l,b,L.isEditing,k.current,Dt.getState().getComposerDraft(A),i.current!==r||!g||!f||pe||tt.current.length>0||V||H||Qe.current||j.current||R_(Ps(A)));\n  if(error){fe.tdr.error=error;return}\n }"
       ],
+      [135884, 135884, "const tdrBatch=!de&&!fe?tdrCaptureBatch(l,n):null;"],
       [
         135893,
         135893,
@@ -217,7 +218,7 @@
       [
         142277,
         142277,
-        "let tdrTicket=null,tdrRestore=null;\ntry{\nif(!fe&&!de){\n const tdrBefore=Dt.getState().getComposerDraft(A);\n const tdr=await tdrPrepareMerge(l,n,b,tt.current.length,k.current,Ue);\n if(tdr?.blocked)return;\n if(tdr){\n  tdrTicket=tdr.ticket;\n  if(Y0(tdrBefore,Dt.getState().getComposerDraft(A))||i.current!==r||tt.current.length){tdr.ticket.abort('草稿或对话已变化，请重新发送');return}\n  tdrRestore=Bm({prompt:At,images:Tt,files:mt,terminalContexts:ht,sendableTerminalContexts:Mt,previewAnnotations:Et,reviewComments:_t,threadContexts:vt,environmentContexts:yt,replyTo:kt});\n  if(tdr.payload.img){const image=DE({id:Zo(),file:tdr.payload.img});tdr.ticket.attach(image);Tt=[...Tt,image]}\n  At=Zx(tdr.merged,kt);\n  const tdrGh=gh({prompt:At,imageCount:Tt.length+mt.length,terminalContexts:ht,elementContextCount:Et.length+_t.length+vt.length+yt.length});\n  ({trimmedPrompt:jt,sendableTerminalContexts:Mt,expiredTerminalContextCount:Nt,hasSendableContent:Pt}=tdrGh);\n }\n}\n"
+        "let tdrTicket=null,tdrRestore=null;\ntry{\nif(tdrBatch){\n const tdrBefore=Dt.getState().getComposerDraft(A);\n const tdr=await tdrPrepareMerge(l,n,b,tt.current.length,k.current,Ue,tdrBatch,Tt.length+mt.length);\n if(tdr?.blocked){if(tdr.reason)Ee(l.id,tdr.reason);return}\n if(tdr){\n  tdrTicket=tdr.ticket;\n  if(Y0(tdrBefore,Dt.getState().getComposerDraft(A))||i.current!==r||tt.current.length||!tdrSameBatch(l,n,tdrBatch)||wt?.instanceId!==tdrTicket.model?.instanceId||wt?.model!==tdrTicket.model?.model){tdr.ticket.abort('草稿、模型或批注已变化，请重新发送');return}\n  tdrRestore=Bm({prompt:At,images:Tt,files:mt,terminalContexts:ht,sendableTerminalContexts:Mt,previewAnnotations:Et,reviewComments:_t,threadContexts:vt,environmentContexts:yt,replyTo:kt});\n  if(tdr.payload.img){const image=DE({id:Zo(),file:tdr.payload.img});tdr.ticket.attach(image);Tt=[...Tt,image]}\n  At=Zx(tdr.merged,kt);\n  const tdrGh=gh({prompt:At,imageCount:Tt.length+mt.length,terminalContexts:ht,elementContextCount:Et.length+_t.length+vt.length+yt.length});\n  ({trimmedPrompt:jt,sendableTerminalContexts:Mt,expiredTerminalContextCount:Nt,hasSendableContent:Pt}=tdrGh);\n }\n}\n"
       ],
       [
         143483,
@@ -227,7 +228,7 @@
       [
         145321,
         145321,
-        "||fe?.tdr&&(!Ye()||tt.current.length||tdrOccupied(k.current?.getSendContext()))||tdrTicket&&(!Ye()||tt.current.length)"
+        "||fe?.tdr&&(!Ye()||tt.current.length||tdrOccupied(k.current?.getSendContext()))||tdrTicket&&(!Ye()||tt.current.length||!tdrSameBatch(l,n,tdrBatch))"
       ],
       [
         145323,
@@ -342,7 +343,7 @@
       [
         922833,
         922833,
-        "tdrWatch(la,vc,K?.messages);"
+        "tdrWatch(la,vc,K?.messages,K?.runs);"
       ],
       [
         924965,

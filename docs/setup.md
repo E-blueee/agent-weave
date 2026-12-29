@@ -16,7 +16,11 @@ Linux checks the default handler separately for DOC and DOCX. The viewer identif
 
 You can reopen a file in the same window and conversation to submit pending annotations. Submission waits up to 12 seconds for the preview to load. If it times out, your notes stay available for retry. Weave checks the original file contents. When the temporary PDF changes, it also checks the page count and rendered appearance of each selected page. Select again if the source or layout changed.
 
-Sending from either the document sidebar or chat composer clears only the submitted annotations once the message is accepted. A failed send leaves the notes in place. Pending annotations live in window memory only, so submit them before restarting.
+Drag forward or backward across up to eight consecutive pages in Word or PDF. Each page has its own coordinates and a page label on the optional screenshot. Wait for missing pages to load or split longer sections into several notes.
+
+The sidebar and chat composer check the document and batch before sending and enforce the same screenshot size limit. Changing documents or notes while attachments load cancels the combined send and preserves the draft. Only accepted notes are cleared. Opening a seventeenth annotated file no longer evicts earlier notes. Pending annotations live in window memory only, so submit them before closing the window or restarting.
+
+The preview refreshes after the task finishes, retaining any new notes. After a disconnect, Weave waits for confirmation that the task finished. If positions are stale, select a new region from the annotation list. The editor keeps the original comment and replaces its position only when saved. You can also submit just the verified items from the list and resolve the rest later.
 
 - Both engines need bubblewrap with `--size` and user namespaces. Conversion accepts up to 50 MiB and times out after 60 seconds.
 - For WPS, install Linux WPS Writer in its standard location, xdg-utils, Xvfb, xauth, dbus-run-session, fontconfig and system Python 3 with pip. Complete WPS first-run setup, set Writer as the default for both formats and run [linux/setup-word-preview.sh](../linux/setup-word-preview.sh) as the desktop user. This installs pywpsrpc 2.3.3 in user storage if a matching wheel exists. It leaves file associations and existing WPS sessions alone.

@@ -503,11 +503,16 @@ function T3QuickHost({control,parent,panel,start,available,messages}) {
 ;if(typeof document!=="undefined"&&!document.getElementById("t3q-style")){const style=document.createElement("style");style.id="t3q-style";style.textContent=".t3q-window,.t3q-tip{--qc-bg:var(--popover,var(--background,Canvas));--qc-fg:var(--popover-foreground,var(--foreground,CanvasText));--qc-rule:color-mix(in srgb,currentColor 13%,transparent);--qc-muted:var(--muted-foreground,GrayText);--qc-accent:light-dark(#146d61,#7cddd0);position:fixed;z-index:46;box-sizing:border-box;color:var(--qc-fg);background:var(--qc-bg);border:1px solid var(--qc-rule);box-shadow:0 12px 40px #0002,0 2px 6px #0001;-webkit-app-region:no-drag;pointer-events:auto;text-align:start}\n.t3q-window{display:flex;flex-direction:column;width:min(446px,calc(100vw - 16px));border-radius:17px;max-height:calc(100dvh - 16px);max-width:calc(100vw - 16px);outline:none;overflow:hidden;isolation:isolate}\n.t3q-window.is-chat{width:min(540px,calc(100vw - 16px));height:min(640px,80dvh);resize:both;min-height:min(345px,80dvh);min-width:min(365px,90vw)}\n.t3q-window.is-wide:not(.is-folded){width:min(820px,calc(100vw - 20px))!important;height:min(88dvh,940px)!important;resize:none}\n.t3q-window.is-folded{min-width:0;min-height:0;resize:none;width:162px!important;height:42px!important;border-radius:22px}\n.t3q-head,.t3q-name,.t3q-tool,.t3q-actions,.t3q-tip{display:flex;align-items:center;gap:6px}\n.t3q-tip{padding:7px 11px;border-radius:10px;font-size:13px;cursor:pointer;z-index:51}\n.t3q-head{padding:0 9px 0 14px;height:42px;flex-shrink:0;user-select:none;cursor:move;touch-action:none}\n.t3q-space{flex:1;height:100%}\n.t3q-name,.t3q-tool{font-size:13px;font-weight:600;border:none;background:transparent;cursor:pointer;justify-content:center;line-height:1.4}\n.t3q-name svg,.t3q-tip svg{color:var(--qc-accent)}\n.t3q-tool{width:26px;height:26px;border-radius:7px;color:var(--qc-muted)}\n.t3q-tool:hover,.t3q-tip:hover{background:color-mix(in srgb,var(--qc-bg) 91%,var(--qc-fg));color:var(--qc-fg)}\n.t3q-body:not([hidden]),.t3q-compose{display:flex;flex-direction:column;min-height:0;flex:1}\n.t3q-body[hidden]{display:none}\n.t3q-body{overflow:auto}\n.t3q-quote{margin:0 13px 10px;color:var(--qc-muted);font-size:12px;border-radius:9px;background:color-mix(in srgb,currentColor 7%,transparent);flex-shrink:0}\n.t3q-quote summary{display:flex;align-items:center;gap:8px;padding:9px 10px;cursor:pointer;list-style:none;line-height:18px}\n.t3q-quote summary:before{content:'';height:15px;width:3px;border-radius:2px;background:var(--qc-accent);flex:none}\n.t3q-quote summary:after{content:'\u2304';margin-inline-start:auto}\n.t3q-quote[open] summary:after{transform:rotate(180deg)}\n.t3q-quote summary span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}\n.t3q-quote blockquote{margin:0;padding:0 12px 10px;max-height:min(21dvh,145px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;color:var(--qc-fg);line-height:1.6}\n.t3q-compose{padding:0 13px 13px;gap:9px;min-height:122px}\n.t3q-compose textarea{width:100%;flex:1 1 auto;box-sizing:border-box;resize:none;font:14px/1.55 system-ui,sans-serif;background:transparent;padding:7px 9px;min-height:68px;border:1px solid transparent;border-radius:8px;outline:none;color:inherit}\n.t3q-compose textarea:focus{border-color:var(--qc-rule)}\n.t3q-actions{justify-content:space-between;color:var(--qc-muted);font-size:11px;gap:6px}\n.t3q-actions button{border:none;color:var(--background,Canvas);background:var(--foreground,CanvasText);border-radius:20px;padding:6px 14px;cursor:pointer;font-weight:600;font-size:13px}\n.t3q-actions button:disabled{opacity:.4;cursor:default}\n.t3q-thread{flex:1;min-height:185px;border-top:1px solid var(--qc-rule);overflow:hidden;position:relative;container-type:inline-size}\n.t3q-compose p{font-size:12px;color:light-dark(#97410a,#ffb680)}\n";document.head.append(style)}
 
 ;// Exposed by the real thread composer. Me is T3's normal send handler.
-async function tdrSubmit(api,dispatch,thread,path,prompt,file) {
- const context=api.getSendContext();
+function tdrCheckAttachment(api,thread,file,count){
  const limit=api.attachmentLimitFor(thread,file||{name:'review.png',type:'image/png'});
  if(!limit)throw Error('请回到这份文档所属的对话');
+ // Match the pinned composer's combined image/file limit.
+ if(file&&count>=100)throw Error('附件已满，请减少附件或取消附图后重试');
  if(file&&(limit.error||file.size>limit.maxBytes))throw Error('截图超限，请取消附图后重试');
+}
+async function tdrSubmit(api,dispatch,thread,path,prompt,file) {
+ const context=api.getSendContext();
+ tdrCheckAttachment(api,thread,file,0);
  if(api.hasPendingAttachments()||tdrOccupied(context))throw Error('输入框已有草稿或附件，请先处理，批注已保留');
  if(!context?.providerAvailable||context.multipleModelSelections!=null)throw Error('请先选定一个可用的 Agent');
  if(context.answeringPendingUserInput||context.shownPendingApprovalIds.length)throw Error('请先处理对话中的待确认请求');
@@ -537,25 +542,40 @@ function tdrValidate(t,thread,phase,editing,composer,draft,pending){
  if(!ctx.providerAvailable||ctx.selectedModelSelection?.instanceId!==t.model?.instanceId||ctx.selectedModelSelection?.model!==t.model?.model)return '模型已变化，请核对后重新提交';
 }
 const tdrUpdates=new Map();
+const tdrWatchers=new Map();
 function tdrAccepted(ticket,id){
  if(!id||ticket.id)return;
  ticket.id=id;
  const key=JSON.stringify([ticket.thread.environmentId,ticket.thread.threadId]);
- if(tdrUpdates.size>64)tdrUpdates.delete(tdrUpdates.keys().next().value);
- tdrUpdates.set(key,{id,path:ticket.path,at:Date.now()});
+ // A late acknowledgement must not replace a newer task in this conversation.
+ const slot=JSON.stringify([key,id]);
+ if(tdrUpdates.size>=64)tdrUpdates.delete(tdrUpdates.keys().next().value);
+ tdrUpdates.set(slot,{key,id,path:ticket.path,at:Date.now()});
+ // The final snapshot may already have rendered before dispatch resolved.
+ setTimeout(()=>tdrWatchers.get(key)?.(),0);
  ticket.done?.()
 }
-async function tdrPrepareMerge(thread,env,phase,pendingApprovals,composer,prompt){
+// Capture before the native sender waits for pending attachment imports. A
+// document opened while waiting must never contribute notes to this message.
+function tdrCaptureBatch(thread,env){
  const bridge=typeof window!=='undefined'?window.t3DocReview:null;
  const environmentId=thread?.environmentId??env;
  const sessions=bridge?.sessions?.get(JSON.stringify([environmentId,thread?.id]));
  if(!sessions?.size)return null;
- let controller=null,state=null;
- for(const item of sessions.values()){
-   const current=item.status();
-   if(current.notes>0){controller=item;state=current;break}
+ for(const controller of sessions.values()){
+   const {notes,generation}=controller.status();
+   if(notes>0)return {controller,notes,generation}
  }
- if(!controller)return null;
+ return null
+}
+function tdrSameBatch(thread,env,batch){
+ const current=tdrCaptureBatch(thread,env);
+ return current?.controller===batch.controller&&current.notes===batch.notes&&current.generation===batch.generation
+}
+async function tdrPrepareMerge(thread,env,phase,pendingApprovals,composer,prompt,batch=tdrCaptureBatch(thread,env),attachmentCount){
+ if(!batch)return null;
+ if(!tdrSameBatch(thread,env,batch))return {blocked:true,reason:'等待附件期间文档或批注已变化，消息未发送。请核对后重试'};
+ const {controller}=batch,state=controller.status(),environmentId=thread?.environmentId??env;
  const blocked=state.busy?'批注正在提交，请稍候':state.draft?'请先保存或取消当前批注，再发送':state.drag?'请先完成或取消当前框选，再发送':'';
  if(blocked){controller.notice(blocked);return {blocked:true}}
  const ctx=composer?.getSendContext();
@@ -575,35 +595,65 @@ async function tdrPrepareMerge(thread,env,phase,pendingApprovals,composer,prompt
  ticket.fail=message=>{if(finished)return;finished=true;cleanup();controller.notice(message||'未发送成功，批注已保留')};
  ticket.abort=message=>{if(finished)return;finished=true;cleanup();if(message)controller.notice(message)};
  try{
-   const payload=await controller.prepare(()=>true);
+   const payload=await controller.prepare(()=>tdrSameBatch(thread,env,batch));
+   if(!tdrSameBatch(thread,env,batch))throw Error('文档或批注已变化，请核对后重新发送');
    const now=composer?.getSendContext(),model=now?.selectedModelSelection;
    if(!now||controller.thread?.threadId!==thread?.id||controller.thread?.environmentId!==environmentId||
       now.answeringPendingUserInput||now.shownPendingApprovalIds?.length||
       model?.instanceId!==ticket.model?.instanceId||model?.model!==ticket.model?.model)
      throw Error('对话或模型已变化，请核对后重新发送');
    if(!now.providerAvailable||now.multipleModelSelections!=null)throw Error('请先选定一个可用的 Agent');
+   if(payload.img)tdrCheckAttachment(composer,controller.thread,payload.img,attachmentCount??((now.images?.length??0)+(now.files?.length??0)));
    const trimmed=typeof prompt==='string'?prompt.trim():'';
    const merged=trimmed?trimmed+'\n\n'+payload.summary:payload.summary;
    if(composer?.validateProviderInput?.(merged)===false)throw Error('批注和内容太长，请分批提交');
    ticket.snapshot=payload.snapshot;
    return {controller,ticket,payload,merged};
  }catch(err){
-   ticket.abort(err?.message||'无法准备批注，请重试');
-   return {blocked:true}
+   const reason=err?.message||'无法准备批注，请重试';
+   ticket.abort(reason);
+   return {blocked:true,reason}
  }
 }
-function tdrWatch(thread,phase,messages){
+function tdrRefreshState(id,messages,runs){
+ if(Array.isArray(runs)){
+   const run=runs.findLast(r=>r.userMessageId===id);
+   if(!run)return 'wait';
+   if(run.status==='rolled_back')return 'discard';
+   if(!['completed','failed','interrupted','cancelled'].includes(run.status))return 'wait';
+   // Don't reset a preview being used for a subsequent task.
+   if(runs.some(r=>r.ordinal>run.ordinal&&r.status!=='rolled_back'&&r.status!=='queued'))return 'discard';
+   return 'refresh'
+ }
+ // Older renderers without run metadata must have a finished reply to this message.
+ const index=messages?.findIndex(m=>m.id===id&&m.role==='user')??-1;
+ if(index<0)return 'wait';
+ const runId=messages[index].runId;
+ let state='wait';
+ for(let i=index+1;i<messages.length;i++){
+   const m=messages[i];
+   if(m.role==='user')return 'discard';
+   if(m.role==='assistant'&&(!runId||m.runId===runId))state=m.streaming?'wait':'refresh'
+ }
+ return state
+}
+function tdrWatch(thread,phase,messages,runs){
  const key=JSON.stringify([thread?.environmentId,thread?.threadId]);
  Z.useEffect(()=>{
-  const task=tdrUpdates.get(key);
-  if(!task)return;
-  if(Date.now()-task.at>86400000){tdrUpdates.delete(key);return}
-  if(phase==='running'||phase==='connecting'){task.running=true;return}
-  const index=messages?.findIndex(m=>m.id===task.id)??-1;
-  if(!task.running&&!(index>=0&&messages.slice(index+1).some(m=>m.role==='assistant'&&!m.streaming)))return;
-  tdrUpdates.delete(key);
-  window.dispatchEvent(new CustomEvent('tdr-reload-preview',{detail:{key,path:task.path}}))
- },[key,phase,messages])
+  const check=()=>{
+   for(const [slot,task] of tdrUpdates){
+     if(Date.now()-task.at>86400000){tdrUpdates.delete(slot);continue}
+     if(task.key!==key||(phase!=='ready'&&phase!=='idle'))continue;
+     const state=tdrRefreshState(task.id,messages,runs);
+     if(state==='wait')continue;
+     tdrUpdates.delete(slot);
+     if(state==='refresh')window.dispatchEvent(new CustomEvent('tdr-reload-preview',{detail:{key,path:task.path}}))
+   }
+  };
+  tdrWatchers.set(key,check);
+  check();
+  return ()=>{if(tdrWatchers.get(key)===check)tdrWatchers.delete(key)}
+ },[key,phase,messages,runs])
 }
 
 

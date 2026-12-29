@@ -44,11 +44,14 @@ def check_outline(server, root):
     assert b't3MathDefaultAllowed()' in hooks
     subprocess.run(['node','--input-type=module','--check'], input=hooks, check=True, timeout=15)
     thread=server.read(bundle.PREFIX+'ThreadRouteView-D9vnULoe.js')
-    for marker in (b'function tdrPrepareMerge(',b'tdrPrepareMerge(l,n,b,tt.current.length,k.current,Ue)',
+    for marker in (b'function tdrPrepareMerge(',b'tdrPrepareMerge(l,n,b,tt.current.length,k.current,Ue,tdrBatch,Tt.length+mt.length)',
                    b'if(!controller.claim())',b'tdrTicket&&tdrAccepted(tdrTicket,on)',b'finally{tdrTicket?.abort()}',
                    b'if(tdrTicket)tdrTicket.fail();if(Tn!==null)',b'if(tdrTicket&&tdrRestore)Bt=tdrRestore'):
         assert marker in thread,marker
     subprocess.run(['node','--input-type=module','--check'], input=thread, check=True, timeout=15)
+    subprocess.run(['node','tests/review_dispatch.cjs'], input=thread, cwd=ROOT, check=True, timeout=15)
+    assert b'tdrWatch(la,vc,K?.messages,K?.runs)' in thread
+    subprocess.run(['node','tests/review_refresh.cjs'], cwd=ROOT, check=True, timeout=15)
     if os.environ.get('JSDOM'):
         # Use the packaged React and Markdown modules from this platform.
         folder = root/'outline-test'
