@@ -110,11 +110,12 @@
   "PdfViewer-4XCvnpxc.js": {
     "sha256": "95daa3780f634a669a453dc495c0b0e7a21d0173d016fb8eacaa62530d8f669b",
     "edits": [
+      [0, 0, {"src": "review-revision.js"}],
       [572543, 572543, {"src": "pdf-review.js"}],
       [572854, 572854, "if(s.current){delete s.current.tdrPdfVersion;delete s.current.tdrWordSnapshot}"],
       [574265, 574265, ";if(!e&&s.current){s.current.tdrPdfVersion=tdrPdfVersions.get(f);tdrBindWordPage(s.current,f.numPages,p+1,d,h)}"],
-      [578499, 578500, ";const tdrPending=tdrPdfRevision(t);"],
-      [578660, 578660, "tdrPdfVersions.set(a,await tdrPending);"],
+      [578499, 578500, ";const tdrRevision=await tdrSourceRevision(t,e.signal);e.signal.throwIfAborted();"],
+      [578660, 578660, "tdrPdfVersions.set(a,tdrRevision);"],
       [586783, 586783, "'data-tdr-pdf':'',ref:el=>{if(el){el.tdrPdfVersion=tdrPdfVersions.get(j);if(el.closest('[data-aw-word]'))el.tdrCheckWordPage=stamp=>tdrCheckWordPage(j,stamp)}},"],
       [586961, 586961, "'data-t3-page':n+1,"]
     ]
@@ -136,11 +137,11 @@
   "OpenXmlOfficeViewer-ai5rQFji.js": {
     "sha256": "205cb65c97370fe0a8b66e868efc6b7280fa7ad4847c982cafb0082abf063ace",
     "edits": [
-      [
-        5481,
-        5481,
-        "\"data-tdr-office\":\"\",ref:node=>{if(node)node.tdrReviewBytes=A.bytes},"
-      ]
+      [0, 0, {"src": "review-revision.js"}],
+      [1921, 1921, "let tdrOriginal;"],
+      [2671, 2680, "j({...e.data,tdrOriginal})"],
+      [2777, 2781, "async t=>{if(!n.signal.aborted&&e.kind!=='xlsx')tdrOriginal=await tdrSourceRevision(t,n.signal);"],
+      [5481, 5481, "\"data-tdr-office\":\"\",ref:node=>{if(node){node.tdrReviewBytes=A.bytes;node.tdrReviewVersion=A.tdrOriginal}},"]
     ]
   },
   "ReadOnlyThreadTimeline-CiBrpDmJ.js": {
@@ -216,7 +217,7 @@
       [
         142277,
         142277,
-        "let tdrTicket=null,tdrRestore=null;\nif(!fe&&!de){\n const tdrBefore=Dt.getState().getComposerDraft(A);\n const tdr=await tdrPrepareMerge(l,n,b,tt.current.length,k.current,Ue);\n if(tdr?.blocked)return;\n if(tdr){\n  if(Y0(tdrBefore,Dt.getState().getComposerDraft(A))||i.current!==r||tt.current.length){tdr.ticket.abort('草稿或对话已变化，请重新发送');return}\n  tdrRestore=Bm({prompt:At,images:Tt,files:mt,terminalContexts:ht,sendableTerminalContexts:Mt,previewAnnotations:Et,reviewComments:_t,threadContexts:vt,environmentContexts:yt,replyTo:kt});\n  if(tdr.payload.img){const image=DE({id:Zo(),file:tdr.payload.img});tdr.ticket.attach(image);Tt=[...Tt,image]}\n  At=Zx(tdr.merged,kt);\n  const tdrGh=gh({prompt:At,imageCount:Tt.length+mt.length,terminalContexts:ht,elementContextCount:Et.length+_t.length+vt.length+yt.length});\n  ({trimmedPrompt:jt,sendableTerminalContexts:Mt,expiredTerminalContextCount:Nt,hasSendableContent:Pt}=tdrGh);\n  tdrTicket=tdr.ticket;\n }\n}\n"
+        "let tdrTicket=null,tdrRestore=null;\ntry{\nif(!fe&&!de){\n const tdrBefore=Dt.getState().getComposerDraft(A);\n const tdr=await tdrPrepareMerge(l,n,b,tt.current.length,k.current,Ue);\n if(tdr?.blocked)return;\n if(tdr){\n  tdrTicket=tdr.ticket;\n  if(Y0(tdrBefore,Dt.getState().getComposerDraft(A))||i.current!==r||tt.current.length){tdr.ticket.abort('草稿或对话已变化，请重新发送');return}\n  tdrRestore=Bm({prompt:At,images:Tt,files:mt,terminalContexts:ht,sendableTerminalContexts:Mt,previewAnnotations:Et,reviewComments:_t,threadContexts:vt,environmentContexts:yt,replyTo:kt});\n  if(tdr.payload.img){const image=DE({id:Zo(),file:tdr.payload.img});tdr.ticket.attach(image);Tt=[...Tt,image]}\n  At=Zx(tdr.merged,kt);\n  const tdrGh=gh({prompt:At,imageCount:Tt.length+mt.length,terminalContexts:ht,elementContextCount:Et.length+_t.length+vt.length+yt.length});\n  ({trimmedPrompt:jt,sendableTerminalContexts:Mt,expiredTerminalContextCount:Nt,hasSendableContent:Pt}=tdrGh);\n }\n}\n"
       ],
       [
         143483,
@@ -253,6 +254,7 @@
         152268,
         "if(tdrTicket&&tdrRestore)Bt=tdrRestore;"
       ],
+      [152907, 152907, "}finally{tdrTicket?.abort()}"],
       [
         185367,
         185367,

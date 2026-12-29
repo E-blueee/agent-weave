@@ -1,17 +1,5 @@
 
-// PDF.js transfers the ArrayBuffer to its worker. Start hashing before that
-// transfer and retain only the revision, never a second copy of the document.
 const tdrPdfVersions=new WeakMap();
-async function tdrPdfRevision(bytes){
- if(bytes.byteLength<=64*1024**2 && globalThis.crypto?.subtle){
-   try{
-     const hash=await crypto.subtle.digest('SHA-256',bytes);
-     return Array.from(new Uint8Array(hash)).join('-')
-   }catch{}
- }
- // Without a digest, only allow notes on this exact loaded instance.
- return Symbol('PDF revision')
-}
 
 // WPS exports new PDF bytes even for identical pages. Keep the PDF revision
 // for live canvas checks, and capture only the selected page's visual digest
@@ -20,7 +8,7 @@ function tdrPagePixels(canvas){
  const {width,height}=canvas;
  if(!width||!height)return null;
  const image=canvas.getContext('2d').getImageData(0,0,width,height);
- return tdrPdfRevision(image.data)
+ return tdrSourceRevision(image.data)
 }
 function tdrBindWordPage(canvas,pages,page,viewport,ratio){
  if(!canvas.closest('[data-aw-word]'))return;

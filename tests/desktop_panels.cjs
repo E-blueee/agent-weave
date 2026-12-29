@@ -121,7 +121,7 @@ module.exports=async function(w,X,app){
  assert.equal(q('.tdr-layer').children.length,0);
  console.log('PASS update controls, Markdown reopen, virtual scrollbar, wheel, edge scroll, reverse spans, cancel, single-Escape exit');
 
- const [revision,bindWordPage,checkWordPage]=eval(src('ui/pdf-review.js')+'\n[tdrPdfRevision,tdrBindWordPage,tdrCheckWordPage]');
+ const [revision,bindWordPage,checkWordPage]=eval(src('ui/review-revision.js')+src('ui/pdf-review.js')+'\n[tdrSourceRevision,tdrBindWordPage,tdrCheckWordPage]');
  const bytes=Uint8Array.of(37,80,68,70).buffer;
  const pending=revision(bytes);
  structuredClone(bytes,{transfer:[bytes]});
@@ -195,7 +195,8 @@ module.exports=async function(w,X,app){
  const docText=d.createElement('span');docText.textContent='Docx paragraph';
  docText.getBoundingClientRect=()=>({left:80,top:80-office.scrollTop,right:300,bottom:100-office.scrollTop,width:220,height:20});
  docPage.append(docCanvas,docText);office.replaceChildren(docPage);
- office.tdrReviewBytes=bytes;
+ office.tdrReviewBytes=Uint8Array.of(80,75,0,17).buffer;
+ office.tdrReviewVersion='stable-original';
  office.scrollTop=0;office.dispatchEvent(new w.Event('scroll'));
  q('.tdr-mode').click();
  pointer(docText,'down',100,70);pointer(docxRoot,'up',100,70);
@@ -233,6 +234,31 @@ module.exports=async function(w,X,app){
  q('.tdr-mode').click();
  w.HTMLCanvasElement.prototype.getContext=originalContext;
  console.log('PASS DOCX pinned start, scrollbar scroll, wheel drag, edge auto-scroll and cropped region');
+
+ // The bar appears before the new Office worker result. Repacked bytes can
+ // change even for the same source. A changed original must still be blocked.
+ const closePreview=async()=>{
+   app.render(h('div',{id:'review'}));
+   await until(()=>!q('.tdr-mode'));
+ };
+ const showOffice=async()=>{
+   app.render(h('div',{id:'review'},h(DocBar,{path:'D:/示例/稿件.DOCX',thread,key:'docx'}),
+       h('div',{'data-tdr-office':''})));
+   await until(()=>q('[data-tdr-office]')&&q('.tdr-mode'));
+   return q('[data-tdr-office]')
+ };
+ const session=()=>[...w.t3DocReview.sessions.get(JSON.stringify(['here','sample'])).values()][0];
+ q('.tdr-count').click();q('.tdr-check input').click();q('.tdr-count').click();
+ await closePreview();
+ const officeAgain=await showOffice();
+ const pendingOffice=session().prepare(()=>true);
+ officeAgain.tdrReviewBytes=Uint8Array.of(80,75,0,24).buffer;
+ officeAgain.tdrReviewVersion='stable-original';
+ assert.match((await pendingOffice).summary,/改这段/);
+ officeAgain.tdrReviewVersion='changed-original';
+ await assert.rejects(session().prepare(()=>true),/文档已刷新/);
+ assert.equal(session().status().notes,1);
+ console.log('PASS delayed Office readiness, repacked preview and changed original');
 
  // Converted Word uses the PDF canvas revision for geometry, but the Word path for edits.
  const wordFile='D:/示例/测试.doc';
@@ -272,7 +298,6 @@ module.exports=async function(w,X,app){
  showWord();
  await until(()=>q('[data-aw-word] [data-tdr-pdf]')&&q('.tdr-mode'));
  const fresh=q('[data-tdr-pdf]');
- fresh.tdrPdfVersion=pdfVersion;
  let renders=0,pixel=42;
  const reopened={numPages:3,async getPage(index){
    assert.equal(index,2);
@@ -288,6 +313,14 @@ module.exports=async function(w,X,app){
    }
  }};
  fresh.tdrCheckWordPage=stamp=>checkWordPage(reopened,stamp);
+ q('[data-aw-word]').tdrReviewBytes=Uint8Array.of(1,2,3).buffer;
+ const waiting=session().prepare(()=>true);
+ await tick();
+ fresh.tdrPdfVersion=pdfVersion;
+ pixel=41;
+ assert.match((await waiting).summary,/revise/);
+ assert.equal(renders,1);
+ pixel=42;renders=0;
  q('[data-aw-word]').tdrReviewBytes=Uint8Array.of(1,2,4).buffer;
  q('.tdr-stage').click();
  await until(()=>q('.tdr-tip').textContent.includes('文档已刷新'));
@@ -309,8 +342,8 @@ module.exports=async function(w,X,app){
  const threadSource=src('ui/ThreadRouteView-30.js');
  const tdrHelpers=eval('(function(){'+threadSource.slice(
    threadSource.indexOf('// Exposed by the real thread composer.'),
-   threadSource.indexOf('function RxTools('))+ '\nreturn {tdrPrepareMerge,tdrAccepted}})()');
- const {tdrPrepareMerge,tdrAccepted}=tdrHelpers;
+   threadSource.indexOf('function RxTools('))+ '\nreturn {tdrPrepareMerge,tdrAccepted,tdrSubmit}})()');
+ const {tdrPrepareMerge,tdrAccepted,tdrSubmit}=tdrHelpers;
  app.render(h('div',{id:'review'},h(DocBar,{path:'merge.md',source:'Opening\nTarget\nClosing',thread}),
      h('div',{id:'scroll',style:{overflowY:'auto'}})));
  await until(()=>{
@@ -387,4 +420,85 @@ module.exports=async function(w,X,app){
  assert.equal(q('.tdr-count').hidden,true);
  assert.match(q('.tdr-tip').textContent,/已提交给当前 Agent/);
  console.log('PASS side annotations merge into central send, blocked states and single-Escape exit from editor');
+
+ const openDoc=async (path='a.md',source='Opening\nTarget\nClosing')=>{
+   await closePreview();
+   app.render(h('div',{id:'review'},h(DocBar,{path,source,thread}),
+       h('div',{id:'scroll',style:{overflowY:'auto'}})));
+   await until(()=>q('.tdr-mode'));
+   q('.tdr-bar').getBoundingClientRect=()=>box(0,40);
+   q('#scroll').getBoundingClientRect=()=>box(40,300);
+   return session()
+ };
+ const addNote=async msg=>{
+   if(q('.tdr-mode').getAttribute('aria-pressed')==='false')q('.tdr-mode').click();
+   const row=d.createElement('div');row.dataset.markdownFindRow='0';
+   row.textContent='Opening';row.getBoundingClientRect=()=>box(40,300);
+   q('#scroll').replaceChildren(row);
+   pointer(row,'down',30,70);pointer(q('#review'),'move',180,120);pointer(q('#review'),'up',180,120);
+   await until(()=>!q('.tdr-editor').hidden);
+   q('.tdr-input').value=msg;q('.tdr-input').dispatchEvent(new w.Event('input'));q('.tdr-save').click()
+ };
+ await openDoc();
+ await addNote('第一条');await addNote('第二条');
+ let acknowledge;
+ composer.current.submitDocReview=()=>new Promise(resolve=>{acknowledge=resolve});
+ q('.tdr-stage').click();
+ await until(()=>!!acknowledge);
+ await openDoc('b.md');await addNote('另一个文档');
+ const reopenedA=await openDoc();
+ assert.equal(reopenedA.status().notes,2);
+ assert(q('.tdr-stage').disabled);
+ assert.equal(reopenedA.claim(),false);
+ acknowledge('direct-id');
+ await until(()=>q('.tdr-count').hidden);
+ assert.equal(reopenedA.status().notes,0);
+ assert.equal(reopenedA.status().busy,false);
+ assert.equal((await openDoc('b.md')).status().notes,1);
+ assert.equal((await openDoc()).status().notes,0);
+ await addNote('失败后重试');
+ composer.current.submitDocReview=async()=>{throw Error('发送失败')};
+ q('.tdr-stage').click();
+ await until(()=>q('.tdr-tip').textContent==='发送失败');
+ assert.equal(session().status().notes,1);
+ assert.equal(session().status().busy,false);
+
+ const central=()=>tdrPrepareMerge(centralThread,'here','idle',0,composer.current,'请处理');
+ const late=await central();
+ assert.equal(session().status().busy,true);
+ assert.equal((await central()).blocked,true);
+ await openDoc('b.md');
+ tdrAccepted(late.ticket,'central-id');
+ assert.equal(session().status().notes,1);
+ assert.equal((await openDoc()).status().notes,0);
+ await addNote('这是一条新批注');
+ tdrAccepted(late.ticket,'central-id');
+ assert.equal(session().status().notes,1);
+ const retry=await central();
+ const backAgain=await openDoc();
+ retry.ticket.fail();
+ assert.match(q('.tdr-tip').textContent,/未发送成功/);
+ assert.equal(backAgain.status().notes,1);
+ assert.equal(backAgain.status().busy,false);
+ const aborted=await central();
+ aborted.ticket.abort();
+ assert.equal(backAgain.status().notes,1);
+ assert(!q('.tdr-stage').disabled);
+ const directApi={...composer.current,hasPendingAttachments:()=>false};
+ const afterSend=async(...args)=>{tdrAccepted(args[4].tdr,'ack');throw Error('post-send UI')};
+ assert.equal(await tdrSubmit(directApi,afterSend,thread,'a.md','send',null),'ack');
+ await assert.rejects(tdrSubmit(directApi,async()=>{},thread,'a.md','send',null),/未确认提交/);
+ await openDoc('a.md',null);
+ let dispatched=0;
+ composer.current.submitDocReview=async()=>++dispatched;
+ q('.tdr-stage').click();
+ assert.match(q('.tdr-tip').textContent,/等待文档加载/);
+ const other=await openDoc('b.md');
+ await new Promise(resolve=>setTimeout(resolve,120));
+ assert.equal(dispatched,0);
+ assert.equal(other.status().notes,1);
+ const restored=await openDoc();
+ assert.equal(restored.status().notes,1);
+ assert(!restored.status().busy);
+ console.log('PASS multi-note dispatch, late acknowledgement, remount, failure, retry and other document isolation');
 };

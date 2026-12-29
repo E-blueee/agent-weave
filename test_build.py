@@ -11,14 +11,24 @@ def check_outline(server, root):
     pdf = server.read(bundle.PREFIX+'PdfViewer-4XCvnpxc.js')
     assert b'Z&&!l&&d&&(/\\.(pptx|docx?|pdf)$/i.test(Z)' in module
     assert bundle.src('ui/pdf-review.js').encode() in pdf
-    assert b"tdrPdfRevision(t);n=jl(t)" in pdf and b"'data-t3-page':n+1" in pdf
+    office = server.read(bundle.PREFIX+'OpenXmlOfficeViewer-ai5rQFji.js')
+    for view,transfer in ((pdf,b'n=jl(t)'), (office,b'r.postMessage({type:\x60open\x60')):
+        assert bundle.src('ui/review-revision.js').encode() in view
+        assert view.index(b'await tdrSourceRevision(t,') < view.index(transfer)
+    worker = server.read(bundle.PREFIX+'officePreview.worker-B520FoQq.js')
+    setup = b"globalThis.self={addEventListener(k,f){if(k==='message')this.onmessage=f}};\n"
+    subprocess.run(['node','--input-type=module','-'], check=True, timeout=15, cwd=ROOT,
+                   input=setup+worker+b'\n'+bundle.src('ui/review-revision.js').encode()+b'\n'
+                   +(ROOT/'tests/office_revision.mjs').read_bytes())
+    assert b"'data-t3-page':n+1" in pdf
+    assert b'j({...e.data,tdrOriginal})' in office and b'node.tdrReviewVersion=A.tdrOriginal' in office
     assert b"tdrPdfVersions.get(f)" in pdf and b"tdrPdfVersions.get(j)" in pdf
     assert b"tdrBindWordPage(s.current,f.numPages,p+1,d,h)" in pdf
     assert b"el.tdrCheckWordPage=stamp=>tdrCheckWordPage(j,stamp)" in pdf
     for marker in (b'useTmReading(JSON.stringify([r,i,d.threadId,F,x]))',b'Sn=xn&&Kt,Cn=',b'Ba,{tmLine:b,tmRequest:x,',b'function finishMd(',
                    b'window.t3DocReview||(window.t3DocReview={sessions:new Map()})',
                    b'function exitSelection(){cancel();active=false;open=false;clearTip()}',
-                   b'claim:()=>{if(busy||ac.signal.aborted)return false;busy=true;refresh();return true}'):
+                   b'claim:()=>{if(session.busy||ac.signal.aborted)return false;'):
         assert marker in module,marker
     settings=server.read(bundle.PREFIX+'SettingsPanels-CjKb4YoN.js')
     assert b'children:[(0,$.jsx)(AwPersonalUpdates,{}),m,C]' in settings
@@ -35,7 +45,7 @@ def check_outline(server, root):
     subprocess.run(['node','--input-type=module','--check'], input=hooks, check=True, timeout=15)
     thread=server.read(bundle.PREFIX+'ThreadRouteView-D9vnULoe.js')
     for marker in (b'function tdrPrepareMerge(',b'tdrPrepareMerge(l,n,b,tt.current.length,k.current,Ue)',
-                   b'if(!controller.claim())',b'tdrTicket&&tdrAccepted(tdrTicket,on)',
+                   b'if(!controller.claim())',b'tdrTicket&&tdrAccepted(tdrTicket,on)',b'finally{tdrTicket?.abort()}',
                    b'if(tdrTicket)tdrTicket.fail();if(Tn!==null)',b'if(tdrTicket&&tdrRestore)Bt=tdrRestore'):
         assert marker in thread,marker
     subprocess.run(['node','--input-type=module','--check'], input=thread, check=True, timeout=15)

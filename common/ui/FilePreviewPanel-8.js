@@ -89,9 +89,24 @@ const T3DocBar=(()=>{
    const root=bar.parentElement,ac=new AbortController(),md=/\.(md|mdx|markdown|mdown|mkd)$/i.test(file),ppt=/\.pptx$/i.test(file);
    const pdf=/\.pdf$/i.test(file);
    const hintText=md?'拖框贴边滚动 · 或点起点，滚动后点终点 · Esc 退出':'拖动框选 · 贴边或滚轮滚动 · Esc 退出';
-   const binary=()=>pdf?root.querySelector('[data-tdr-pdf]')?.tdrPdfVersion:root.querySelector('[data-tdr-office]')?.tdrReviewBytes;
+   const office=()=>root.querySelector('[data-tdr-office]');
+   const binary=()=>pdf?root.querySelector('[data-tdr-pdf]')?.tdrPdfVersion:office()?.tdrReviewBytes;
+   // Built-in Office previews repack the ZIP on each open. Its bytes are
+   // for location hints only. Bind notes to the source before repacking.
    const wordView=()=>root.querySelector('[data-aw-word] [data-tdr-pdf]');
    const wordLayout=()=>wordView()?.tdrPdfVersion;
+   function revision(){
+     if(md)return latest.current.source;
+     if(pdf)return binary();
+     const view=office();
+     return view?.hasAttribute('data-aw-word')?tdrVersion(view.tdrReviewBytes):view?.tdrReviewVersion
+   }
+   function ready(){
+     if(md)return typeof latest.current.source==='string';
+     if(pdf)return !!binary();
+     const view=office();
+     return !!view?.tdrReviewBytes&&!!(view.hasAttribute('data-aw-word')?wordLayout():view.tdrReviewVersion)
+   }
    const session=memory.get(storeKey)||{notes:[],images:true};
    const notes=session.notes;
    function remember(){
@@ -100,7 +115,7 @@ const T3DocBar=(()=>{
      while(memory.size>16)memory.delete(memory.keys().next().value);
    }
    const on=(target,type,fn,options={})=>target.addEventListener(type,fn,{...options,signal:ac.signal});
-   let active=false,drag=null,draft=null,open=false,busy=false,raf=0,tipTimer=0;
+   let active=false,drag=null,draft=null,open=false,busy=!!session.busy,raf=0,tipTimer=0;
    const mode=btn('tdr-mode','提出修改要求',()=>{if(!busy){active=!active;if(!active)cancel();else if(session.draft)edit(session.draft);refresh()}});
    mode.insertAdjacentHTML('afterbegin','<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m0 5v3a2 2 0 0 0 2 2h2M13 3h3a2 2 0 0 1 2 2v3M10 10l4.6 11 1.8-4.6L21 15z"/></svg>');
    const hint=node('span','tdr-hint',hintText);
@@ -139,7 +154,10 @@ const T3DocBar=(()=>{
      tip.hidden=false;tipTimer=setTimeout(clearTip,5000)
    }
    function notice(m){
-     if(ac.signal.aborted)return;
+     if(ac.signal.aborted){
+       if(session.view!==controller)session.view?.notice(m);
+       return
+     }
      tip.textContent=m;tip.hidden=false;clearTimeout(tipTimer);tipTimer=setTimeout(()=>tip.hidden=true,3400)
    }
    function cancel(){draft=null;session.draft=null;clearDrag();editor.hidden=true;remember()}
@@ -165,12 +183,24 @@ const T3DocBar=(()=>{
      cancel();refresh();notice('已保存第 '+(idx<0?notes.length:idx+1)+' 条批注');
    }
    async function preparePayload(check){
-     const raw=binary(),layout=wordLayout();
+     // The note bar remounts before the document and the converted PDF.
+     // Never compare notes with an absent revision or send after switching away.
+     if(!ready()){
+       notice('正在等待文档加载，批注已保留');
+       const until=Date.now()+12000;
+       while(!ready()){
+         if(ac.signal.aborted||(check&&!check()))throw Error('已切换文档或对话，批注已保留');
+         if(Date.now()>=until)throw Error('预览尚未就绪，批注已保留，请加载完成后再提交');
+         await new Promise(resolve=>setTimeout(resolve,80))
+       }
+     }
+     if(ac.signal.aborted||(check&&!check()))throw Error('已切换文档或对话，批注已保留');
+     const raw=binary(),layout=wordLayout(),original=revision();
      const source=latest.current.source;
-     const version=pdf?raw:await tdrVersion(md?source:raw);
+     const version=await original;
      const snapshot=notes.slice();
      const versions=await Promise.all(snapshot.map(n=>n.version));
-     if(versions.some(v=>(pdf||layout)?(!v||v!==version):(v&&v!==version)))throw Error('文档已刷新，请核对并重新框选变化的区域');
+     if(versions.some(v=>v==null||v!==version))throw Error('文档已刷新，请核对并重新框选变化的区域');
      // Recheck a reopened Word preview only after verifying its source. Reuse
      // one check per captured canvas and render sequentially to bound memory.
      const changed=new Set(snapshot.filter(n=>n.layout!==layout).map(n=>n.wordPage));
@@ -183,15 +213,17 @@ const T3DocBar=(()=>{
      const summary=prompt(file,snapshot,hints);
      const withImages=session.images&&snapshot.some(n=>n.pic);
      const img=withImages?await sheet(snapshot):null;
-     if(ac.signal.aborted||raw!==binary()||layout!==wordLayout()||source!==latest.current.source||(check&&!check()))throw Error('对话或文档已变化，请核对后提交');
+     if(ac.signal.aborted||raw!==binary()||layout!==wordLayout()||original!==revision()||source!==latest.current.source||(check&&!check()))throw Error('对话或文档已变化，请核对后提交');
      return {summary,img,snapshot}
    }
    function complete(snapshot){
-     if(ac.signal.aborted)return;
+     // An acknowledgement belongs to the captured session, even after its
+     // view unmounts. Never clear newer edits or resurrect an evicted entry.
      const sent=new Set(snapshot);
      for(let i=notes.length-1;i>=0;i--)if(sent.has(notes[i]))notes.splice(i,1);
-     if(!notes.length&&!draft){active=false;open=false}
-     remember();refresh();notice('已提交给当前 Agent，任务结束后将刷新预览');
+     if(!notes.length&&!session.draft&&memory.get(storeKey)===session)memory.delete(storeKey);
+     session.view?.sync(true);
+     session.view?.notice('已提交给当前 Agent，任务结束后将刷新预览');
    }
    async function send(){
      if(busy||draft||!notes.length)return;
@@ -200,15 +232,16 @@ const T3DocBar=(()=>{
      if(!same()){notice('请打开该文件所属的对话后再提交');return}
      const target=c.getAttachmentTargetKey();
      const ok=()=>same()&&composer.current.getAttachmentTargetKey()===target;
-     clearTip();busy=true;refresh();
+     if(!controller.claim())return;
      try{
        const payload=await preparePayload(ok);
        const api=composer.current;
        if(!api.submitDocReview)throw Error('当前窗口未加载批注提交模块，请重新打开 AgentWeave');
-       await api.submitDocReview(thread,file,payload.summary,payload.img);
+       const id=await api.submitDocReview(thread,file,payload.summary,payload.img);
+       if(!id)throw Error('未确认提交，批注已保留');
        complete(payload.snapshot);
-     }catch(err){notice(err?.message||'未确认提交，批注已保留')}
-     finally{busy=false;if(!ac.signal.aborted)refresh()}
+     }catch(err){session.view?.notice(err?.message||'未确认提交，批注已保留')}
+     finally{controller.release()}
    }
    function refresh(){
      root.classList.toggle('tdr-active',active);
@@ -431,7 +464,8 @@ const T3DocBar=(()=>{
      const x=e.clientX,y=e.clientY;
      const canvas=page.querySelector(':scope > canvas');
      const paged=pdf||page.closest('[data-aw-word]');
-     if(!md&&(!canvas?.width||(paged&&(!binary()||!canvas.tdrPdfVersion||canvas.tdrPdfVersion!==(pdf?binary():wordLayout()))))){notice('请等页面加载完成再框选');return}
+     const stale=paged&&(!canvas?.tdrPdfVersion||canvas.tdrPdfVersion!==(pdf?binary():wordLayout()));
+     if(!ready()||(!md&&!canvas?.width)||stale){notice('请等页面加载完成再框选');return}
      clearTip();
      if(md){
        if(!drag){
@@ -506,7 +540,7 @@ const T3DocBar=(()=>{
      const label='第 '+page.dataset.t3Page+(ppt?' 张幻灯片':' 页');
      const quote=pieces.filter(Boolean).join(' ').slice(0,610);
      const wordPage=layout?page.querySelector(':scope > canvas')?.tdrWordSnapshot?.():undefined;
-     edit({uid:Date.now()+'-'+Math.random(),label,quote,pic,regions,layout,wordPage,version:pdf?version:tdrVersion(binary()),text:''});
+     edit({uid:Date.now()+'-'+Math.random(),label,quote,pic,regions,layout,wordPage,version:pdf?version:revision(),text:''});
      if(!md&&!pic)notice('此处无法截图，已保留页码与位置');
    }
    on(window,'tdr-reload-preview',({detail})=>{
@@ -546,9 +580,15 @@ const T3DocBar=(()=>{
    },{capture:true});
    const threadKey=JSON.stringify([thread.environmentId,thread.threadId]);
    const controller={thread,path:file,status:()=>({notes:notes.length,draft:!!draft,draftText:draft?text.value:'',drag:!!drag,busy}),
-     claim:()=>{if(busy||ac.signal.aborted)return false;busy=true;refresh();return true},
-     release:()=>{if(!busy)return;busy=false;if(!ac.signal.aborted)refresh()},
+     sync:accepted=>{
+       busy=!!session.busy;
+       if(accepted&&!notes.length&&!draft){active=false;open=false}
+       refresh()
+     },
+     claim:()=>{if(session.busy||ac.signal.aborted)return false;clearTip();session.busy=true;controller.sync();return true},
+     release:()=>{session.busy=false;session.view?.sync()},
      prepare:check=>preparePayload(check),notice,complete};
+   session.view=controller;
    let group=bridge.sessions.get(threadKey);
    if(!group)bridge.sessions.set(threadKey,group=new Map());
    group.set(storeKey,controller);
@@ -565,6 +605,7 @@ const T3DocBar=(()=>{
    mo.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['style','data-t3-page','data-markdown-find-row']});
    if(session.draft){draft=session.draft;edit(draft)}else refresh();
    return ()=>{ac.abort();clearDrag();mo.disconnect();ro.disconnect();clearTimeout(tipTimer);cancelAnimationFrame(raf);root.classList.remove('tdr-active');bar.replaceChildren();
+     if(session.view===controller)delete session.view;
      const group=bridge.sessions.get(threadKey);
      if(group?.get(storeKey)===controller){group.delete(storeKey);if(!group.size)bridge.sessions.delete(threadKey)}
    };

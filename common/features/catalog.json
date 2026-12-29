@@ -13,6 +13,8 @@
   "word-preview": [
     "common/shared/word-preview.cjs",
     "common/ui/word-preview.js",
+    "common/ui/review-revision.js",
+    "tests/office_revision.mjs",
     "linux/wps_preview.py",
     "linux/setup-word-preview.sh",
     "tests/word_engine.cjs",

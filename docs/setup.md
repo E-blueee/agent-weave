@@ -14,7 +14,9 @@ The new launcher uses `~/.agent-weave-desktop/t3` for T3 data. Sign in locally a
 
 Linux checks the default handler separately for DOC and DOCX. The viewer identifies the engine used. WPS Writer and LibreOffice Writer can render an offline copy to a temporary PDF inside bubblewrap. Selections use the visible page, excerpt and crop, and target the original Word document. No manual PDF export is required.
 
-You can reopen the file in the same window and conversation to submit pending annotations. When the temporary PDF changes, Weave checks the source document, page count and rendered appearance of each selected page. Select again if the source or page changed or verification fails. Pending annotations live in window memory only, so submit them before restarting.
+You can reopen a file in the same window and conversation to submit pending annotations. Submission waits up to 12 seconds for the preview to load. If it times out, your notes stay available for retry. Weave checks the original file contents. When the temporary PDF changes, it also checks the page count and rendered appearance of each selected page. Select again if the source or layout changed.
+
+Sending from either the document sidebar or chat composer clears only the submitted annotations once the message is accepted. A failed send leaves the notes in place. Pending annotations live in window memory only, so submit them before restarting.
 
 - Both engines need bubblewrap with `--size` and user namespaces. Conversion accepts up to 50 MiB and times out after 60 seconds.
 - For WPS, install Linux WPS Writer in its standard location, xdg-utils, Xvfb, xauth, dbus-run-session, fontconfig and system Python 3 with pip. Complete WPS first-run setup, set Writer as the default for both formats and run [linux/setup-word-preview.sh](../linux/setup-word-preview.sh) as the desktop user. This installs pywpsrpc 2.3.3 in user storage if a matching wheel exists. It leaves file associations and existing WPS sessions alone.

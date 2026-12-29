@@ -518,6 +518,10 @@ async function tdrSubmit(api,dispatch,thread,path,prompt,file) {
    await dispatch(undefined,'auto','foreground',undefined,{prompt,sendContext:{...context,images,prompt},tdr:ticket});
    if(!ticket.id)throw Error(ticket.error||'未确认提交，请先查看对话状态。批注已保留');
    return ticket.id
+ } catch(error) {
+   // A UI cleanup after dispatch can fail after the server accepted the message.
+   if(ticket.id)return ticket.id;
+   throw error
  } finally {
    for(const image of images)if(image.previewUrl?.startsWith('blob:'))URL.revokeObjectURL(image.previewUrl);
  }
@@ -534,6 +538,7 @@ function tdrValidate(t,thread,phase,editing,composer,draft,pending){
 }
 const tdrUpdates=new Map();
 function tdrAccepted(ticket,id){
+ if(!id||ticket.id)return;
  ticket.id=id;
  const key=JSON.stringify([ticket.thread.environmentId,ticket.thread.threadId]);
  if(tdrUpdates.size>64)tdrUpdates.delete(tdrUpdates.keys().next().value);
@@ -560,9 +565,13 @@ async function tdrPrepareMerge(thread,env,phase,pendingApprovals,composer,prompt
  if(!controller.claim()){controller.notice('批注正在提交，请稍候');return {blocked:true}}
  const ticket={thread:controller.thread,path:controller.path,model:ctx.selectedModelSelection,merge:true};
  let image=null,finished=false;
- const cleanup=()=>{if(image?.previewUrl?.startsWith('blob:'))URL.revokeObjectURL(image.previewUrl);image=null};
+ const cleanup=()=>{
+   controller.release();
+   if(image?.previewUrl?.startsWith('blob:'))URL.revokeObjectURL(image.previewUrl);
+   image=null
+ };
  ticket.attach=value=>{image=value};
- ticket.done=()=>{if(finished)return;finished=true;cleanup();controller.complete(ticket.snapshot)};
+ ticket.done=()=>{if(finished)return;finished=true;try{controller.complete(ticket.snapshot)}finally{cleanup()}};
  ticket.fail=message=>{if(finished)return;finished=true;cleanup();controller.notice(message||'未发送成功，批注已保留')};
  ticket.abort=message=>{if(finished)return;finished=true;cleanup();if(message)controller.notice(message)};
  try{
@@ -579,10 +588,8 @@ async function tdrPrepareMerge(thread,env,phase,pendingApprovals,composer,prompt
    ticket.snapshot=payload.snapshot;
    return {controller,ticket,payload,merged};
  }catch(err){
-   controller.notice(err?.message||'无法准备批注，请重试');
+   ticket.abort(err?.message||'无法准备批注，请重试');
    return {blocked:true}
- }finally{
-   controller.release?.()
  }
 }
 function tdrWatch(thread,phase,messages){
