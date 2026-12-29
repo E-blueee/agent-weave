@@ -26,7 +26,7 @@ async function test(){
   assert.equal(withoutBridge({name:'报告.DOCX',mimeType:docxMime}),'docx')
   const requests=[],cancelled=[]
   global.awWordPreview=w.awWordPreview={
-    convert:(id,bytes,kind)=>new Promise(resolve=>requests.push({id,bytes,kind,resolve})),
+    convert:(id,bytes,kind,mode)=>new Promise(resolve=>requests.push({id,bytes,kind,mode,resolve})),
     cancel:id=>cancelled.push(id)
   }
   const {l:kind}=await load(classifier)
@@ -65,6 +65,31 @@ async function test(){
   await assert.rejects(fetch(url))
   requests[2].resolve(null)
   await until(()=>document.body.textContent.includes('无法预览 DOC'))
+  global.ResizeObserver=class {observe(){} disconnect(){}}
+  w.awWordPreview.page=async()=>null
+  open('docx')
+  await until(()=>requests.length===4)
+  assert.equal(requests[3].mode,'pages')
+  requests[3].resolve({engine:'wps',pages:[[595,841]]})
+  await until(()=>document.querySelector('[data-t3-page="1"]'))
+  assert.match(document.body.textContent,/WPS 原生/)
+  assert.equal(document.querySelector('output'),null)
+  assert.equal(Buffer.from(document.querySelector('[data-tdr-office]').tdrReviewBytes).toString(),'docx')
+  document.querySelector('button[title*="PDF"]').click()
+  await until(()=>requests.length===5)
+  assert(cancelled.includes(requests[3].id))
+  assert.equal(requests[4].mode,'pdf')
+  requests[4].resolve({pdf:new Uint8Array([1]),engine:'wps',preferred:'wps'})
+  await until(()=>document.querySelector('output'))
+  document.querySelector('button').click()
+  await until(()=>requests.length===6)
+  assert.equal(requests[5].mode,'pages')
+  requests[5].resolve(null)
+  await until(()=>requests.length===7)
+  assert.equal(requests[6].mode,'pdf')
+  requests[6].resolve({pdf:new Uint8Array([2]),engine:'wps',preferred:'wps'})
+  await until(()=>document.querySelector('output'))
+  assert.match(document.body.textContent,/原生预览不可用/)
   root.unmount()
   console.log('PASS Word routing, superseded preview, PDF disposal, source review bytes and DOC error')
 }

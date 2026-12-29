@@ -131,7 +131,8 @@
     "sha256": "985871f9d68607e2837f44914f52191b7af9c5a24b6d622da66efd04c05e3dde",
     "edits": [
       [1061, 1062, "awOriginalOffice"],
-      [1654, 1654, {"src": "word-preview.js"}]
+      [1654, 1654, {"src": "word-preview.js"}],
+      [1654, 1654, {"src": "word-pages.js"}]
     ]
   },
   "OpenXmlOfficeViewer-ai5rQFji.js": {

@@ -12,11 +12,11 @@ The new launcher uses `~/.agent-weave-desktop/t3` for T3 data. Sign in locally a
 
 ### Word previews on Linux
 
-Linux checks the default handler separately for DOC and DOCX. The viewer identifies the engine used. WPS Writer and LibreOffice Writer can render an offline copy to a temporary PDF inside bubblewrap. Selections use the visible page, excerpt and crop, and target the original Word document. No manual PDF export is required.
+Linux checks the default handler separately for DOC and DOCX. With WPS Writer as the default and the adapter installed, the viewer shows “WPS · Native”. Local WPS opens a read-only copy in an offline sandbox and draws pages directly without a PDF. Weave handles scrolling, zoom and region selection. Page numbers, positions and optional crops target the original Word document. This view has no WPS editing ribbon or selectable text layer.
 
-The converter streams the PDF to the viewer and exits, releasing the temporary filesystem. Closing or switching previews cancels an unfinished conversion and revokes the preview URL. Reopening or refreshing the document runs the converter again. Scrolling, zooming and selecting reuse the current preview.
+The native viewer loads visible pages and their neighbors on demand. Each temporary 144 DPI page image is removed after reading. Closing or switching previews ends the isolated session. Choose “Compatibility” for text selection. This mode also opens automatically if native rendering fails. WPS or LibreOffice Writer streams a temporary PDF to the viewer and exits, releasing the temporary filesystem. Closing or switching previews revokes the preview URL. Reopening or refreshing the document runs layout again.
 
-You can reopen a file in the same window and conversation to submit pending annotations. Submission waits up to 12 seconds for the preview to load. If it times out, your notes stay available for retry. Weave checks the original file contents. When the temporary PDF changes, it also checks the page count and rendered appearance of each selected page. Select again if the source or layout changed.
+You can reopen a file in the same window and conversation to submit pending annotations. Submission waits up to 12 seconds for the preview to load. If it times out, your notes stay available for retry. Weave checks the original file contents and the appearance of selected pages. If you switch modes, switch back to the one used to make the selection before sending. Select again if the source or layout changed.
 
 Drag forward or backward across up to eight consecutive pages in Word or PDF. Each page has its own coordinates and a page label on the optional screenshot. Wait for missing pages to load or split longer sections into several notes.
 
@@ -24,13 +24,13 @@ The sidebar and chat composer check the document and batch before sending and en
 
 The preview refreshes after the task finishes, retaining any new notes. After a disconnect, Weave waits for confirmation that the task finished. If positions are stale, select a new region from the annotation list. Switching away and back restores the warnings and the note being repositioned. The editor keeps the original comment and replaces its position only when saved. Press Esc to cancel and keep the original note. You can also submit just the verified items from the list and resolve the rest later.
 
-- Both engines need bubblewrap with `--size` and user namespaces. Conversion accepts up to 50 MiB and times out after 60 seconds.
+- Both engines need bubblewrap with `--size` and user namespaces. The input limit is 50 MiB. Native mode supports up to 500 pages and allows 45 seconds to open and 15 seconds per page. Compatibility conversion times out after 60 seconds.
 - For WPS, install Linux WPS Writer in its standard location, xdg-utils, Xvfb, xauth, dbus-run-session, fontconfig and system Python 3 with pip. Complete WPS first-run setup, set Writer as the default for both formats and run [linux/setup-word-preview.sh](../linux/setup-word-preview.sh) as the desktop user. This installs pywpsrpc 2.3.3 in user storage if a matching wheel exists. It leaves file associations and existing WPS sessions alone.
 - When the WPS adapter is missing or the default is unknown, Writer from LibreOffice can provide a labeled fallback. Failed conversion falls back to the built-in DOCX viewer or a DOC error.
 
 WPS selects fonts and missing-glyph substitutes itself. The sandbox reads system and standard user fonts and Fontconfig rules, plus a limited set of East Asian text, paper, print and official-document font preferences. It leaves personal templates, accounts, plug-ins and macros out and disables external link updates. LibreOffice uses its own fallback rules. Match WPS versions and fonts across devices. Unsaved edits, external content and custom templates may affect layout.
 
-For an optional Linux regression check, export a fresh PDF of the same trusted, saved document in local WPS. Run `node tests/word_fidelity.cjs source.docx wps-export.pdf` from the repository root. DOC also works. The test uses Poppler command-line tools to compare fonts, text positions, page counts and per-page pixels at 96, 144 and 192 DPI. Normal previews need no companion PDF. Keep personal documents and reference exports out of the repository.
+For an optional compatibility preview regression check, export a fresh PDF of the same trusted, saved document in local WPS. Run `node tests/word_fidelity.cjs source.docx wps-export.pdf` from the repository root. DOC also works. The test uses Poppler command-line tools to compare fonts, text positions, page counts and per-page pixels at 96, 144 and 192 DPI. Normal previews need no companion PDF. Keep personal documents and reference exports out of the repository.
 
 ## Memory and history
 

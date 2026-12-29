@@ -76,6 +76,7 @@ def check_outline(server, root):
         (folder/'PdfViewer-4XCvnpxc.js').write_text(
             "import {gR} from './diffRendering-DymrpUg7.js';export default p=>gR().createElement('output',null,p.src)")
         subprocess.run(['node','tests/word_preview.cjs',str(folder)],cwd=ROOT,check=True,timeout=30)
+        subprocess.run(['node','tests/word_pages.cjs',str(folder)],cwd=ROOT,check=True,timeout=30)
         subprocess.run(['node','tests/outline.cjs',str(folder)], cwd=ROOT, check=True, timeout=30)
         for mode in ('fresh','respect','on'):
             subprocess.run(['node','tests/math.cjs',str(folder),mode], cwd=ROOT, check=True, timeout=30)

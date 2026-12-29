@@ -64,7 +64,7 @@
   }
 
   // Do not start the user's GUI or share D-Bus, X11, the profile or networking.
-  function wpsCommand(ext) {
+  function wpsCommand(ext, native = false) {
     const worker = process.resourcesPath+'/weave/services/wps_preview.py'
     const modules = home+'/.local/share/agent-weave/word-runtime'
     const config = home+'/.config/Kingsoft/Office.conf'
@@ -76,15 +76,14 @@
     if (!prefs) return
     const locale = process.env.LC_ALL || process.env.LANG
     const lang = /^[a-z]{2,3}_[A-Z]{2}\.utf-?8$/i.test(locale) ? locale : 'zh_CN.UTF-8'
-    // The shell is PID 1 only in this private WPS namespace. Its exit after
-    // streaming the PDF reaps the entire session, even if Writer never quits.
+    // Exiting PID 1 tears down just this private session, including Writer.
     const args = ['--die-with-parent','--unshare-all','--as-pid-1','--new-session','--clearenv',
       '--ro-bind','/usr','/usr','--symlink','usr/bin','/bin','--symlink','usr/lib','/lib',
       '--symlink','usr/lib64','/lib64','--proc','/proc','--dev','/dev','--tmpfs','/run',
       '--size','536870912','--tmpfs','/tmp','--dir','/tmp/home','--dir','/tmp/.X11-unix',
       '--ro-bind','/opt/kingsoft','/opt/kingsoft','--ro-bind',worker,'/worker.py',
       '--ro-bind',modules,'/modules','--setenv','PYTHONPATH','/modules',
-      '--file','3','/aw-wps-session','--file','0','/tmp/input.'+ext,
+      '--file','3','/aw-wps-session','--file',native?'4':'0','/tmp/input.'+ext,
       '--setenv','LANG',lang,'--setenv','HOME','/tmp/home','--setenv','USER','preview',
       '--setenv','PATH','/usr/bin:/bin','--chdir','/tmp']
     for (const path of ['/etc/passwd','/etc/group','/etc/fonts','/etc/ld.so.cache','/etc/machine-id','/etc/dbus-1','/etc/X11',
@@ -103,10 +102,12 @@
           args.push('--ro-bind',path,'/tmp/home/'+rel)
       } catch { /* optional path unavailable */ }
     }
-    // bwrap consumes fd 0 for --file. Reopen it before RPC starts or WPS can stall.
-    args.push('/bin/sh','-c','"$@" </dev/null >/dev/null && exec cat input.pdf','--','dbus-run-session','--',
-      'xvfb-run','-a','-s','-dpi 96 -screen 0 1440x960x24 -nolisten tcp',
+    // Page mode reserves stdin/stdout for the private request/response pipe.
+    if (!native) args.push('/bin/sh','-c','"$@" </dev/null >/dev/null && exec cat input.pdf','--')
+    args.push('dbus-run-session','--','xvfb-run','-a','-s',
+      native?'-dpi 144 -screen 0 2160x1440x24 -nolisten tcp':'-dpi 96 -screen 0 1440x960x24 -nolisten tcp',
       '/usr/bin/python3','-B','-s','/worker.py','/tmp/input.'+ext)
+    if (native) args.push('--pages')
     return {args,prefs}
   }
 
@@ -150,10 +151,84 @@
     return !event.sender.isDestroyed?.() && event.senderFrame && event.senderFrame === event.sender.mainFrame &&
       /^t3code:\/\/app(?:\/|$)/.test(event.senderFrame.url)
   }
+  // One read-only document per live preview. Requests are serialized because
+  // Writer's RPC objects belong to a single thread. A malformed or late frame
+  // must never be mistaken for a different page.
+  async function openPages(wps,bytes,signal,stop) {
+    const child = spawn('/usr/bin/bwrap',wps.args,{env:{PATH:'/usr/bin:/bin'},signal,
+      stdio:['pipe','pipe','ignore','pipe','pipe'],killSignal:'SIGKILL'})
+    const queue = []
+    let timer, size = 0, offset = 0, body
+    const header = Buffer.alloc(4)
+    const start = () => {
+      if (signal.aborted || !queue.length) return
+      const {page} = queue[0]
+      timer = setTimeout(stop,page ? 15000 : 45000)
+      if (page) child.stdin.write(String(page)+'\n')
+    }
+    const request = page => new Promise(resolve => {
+      if (signal.aborted || queue.length >= 16) return resolve(null)
+      queue.push({page,resolve})
+      if (queue.length === 1) start()
+    })
+    signal.addEventListener('abort',()=>{
+      clearTimeout(timer)
+      for (const item of queue.splice(0)) item.resolve(null)
+      body = null
+    },{once:true})
+    child.once('error',stop)
+    child.once('close',stop)
+    for (const stream of [child.stdin,child.stdout,child.stdio[3],child.stdio[4]]) stream.on('error',stop)
+    child.stdout.on('data',chunk=>{
+      if (signal.aborted) return
+      if (!queue.length) return stop()
+      if (!body) {
+        const used = chunk.copy(header,offset,0,4-offset)
+        offset += used
+        if (offset < 4) return
+        chunk = chunk.subarray(used)
+        size = header.readUInt32BE()
+        if (!size || size > (queue[0].page ? 24*1024*1024 : 16384)) return stop()
+        body = Buffer.allocUnsafe(size)
+        offset = 0
+      }
+      if (offset + chunk.length > size) return stop()
+      offset += chunk.copy(body,offset)
+      if (offset !== size) return
+      if (queue[0].page) {
+        if (size < 45 || body.toString('hex',0,16) !== '89504e470d0a1a0a0000000d49484452') return stop()
+        const w = body.readUInt32BE(16), h = body.readUInt32BE(20)
+        if (!w || !h || w*h > 20000000 || w > 8192 || h > 8192) return stop()
+      }
+      clearTimeout(timer)
+      queue.shift().resolve(body)
+      offset = 0
+      body = null
+      start()
+    })
+    const ready = request(0)
+    child.stdio[3].end(wps.prefs)
+    child.stdio[4].end(bytes)
+    const frame = await ready
+    if (!frame || signal.aborted) return null
+    const {pages} = JSON.parse(frame.toString('utf8'))
+    if (!Array.isArray(pages) || !pages.length || pages.length > 500 ||
+        !pages.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(n=>Number.isInteger(n)&&n>0&&n<=3000)))
+      return null
+    return {pages,read:n=>Number.isInteger(n)&&n>0&&n<=pages.length ? request(n) : null}
+  }
+  ipcMain.handle('aw-word-page',async(event,id,n)=>{
+    if (!trusted(event) || typeof id !== 'string' || id.length > 64) return null
+    const key = event.sender.id+':'+id
+    const owner = active.get(key)
+    if (!owner?.read) return null
+    const page = await owner.read(n)
+    return active.get(key)===owner && trusted(event) ? page : null
+  })
   ipcMain.on('aw-word-cancel', (event,id) => {
     if (trusted(event) && typeof id === 'string' && id.length <= 64) active.get(event.sender.id+':'+id)?.()
   })
-  ipcMain.handle('aw-word-preview', async (event,id,bytes,kind) => {
+  ipcMain.handle('aw-word-preview', async (event,id,bytes,kind,mode) => {
     if (!trusted(event) || typeof id !== 'string' || id.length > 64 ||
         !(bytes instanceof Uint8Array) || bytes.length > 50*1024*1024) return null
     const header = Buffer.from(bytes.subarray(0,8)).toString('hex')
@@ -170,14 +245,27 @@
       if (active.get(key) !== stop) return
       active.delete(key)
       event.sender.removeListener('destroyed',stop)
+      event.sender.removeListener('render-process-gone',stop)
+      event.sender.removeListener('did-navigate',stop)
     }
     const stop = () => { release(); controller.abort() }
     active.set(key,stop)
     event.sender.once('destroyed',stop)
+    event.sender.once('render-process-gone',stop)
+    event.sender.once('did-navigate',stop)
     try {
       const preferred = await defaultWriter(kind === 'doc' || kind === 'docx' ? kind : ext,signal)
       if (signal.aborted || !trusted(event)) return null
-      const wps = preferred === 'wps' ? wpsCommand(ext) : null
+      const native = mode === 'pages'
+      const wps = preferred === 'wps' ? wpsCommand(ext,native) : null
+      if (native && wps) {
+        try {
+          const view = await openPages(wps,bytes,signal,stop)
+          if (!view || signal.aborted || !trusted(event)) return null
+          stop.read = view.read
+          return {engine:'wps',preferred,pages:view.pages}
+        } catch { return null }
+      }
       const args = wps?.args || command(ext)
       if (!args) return null
       const engine = wps ? 'wps' : 'libreoffice'
@@ -202,7 +290,7 @@
         child.stdin.end(bytes)
       })
     } finally {
-      release()
+      if (!stop.read) stop()
     }
   })
 }

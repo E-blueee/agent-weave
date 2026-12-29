@@ -42,10 +42,10 @@ const modules = {
       assert(args.includes('--unshare-all'))
       assert(!args.includes(desktop))
       const stdin=new PassThrough(),stdout=new PassThrough(),config=new PassThrough()
-      const proc=Object.assign(new EventEmitter(),{stdin,stdout,stdio:[stdin,stdout,null,config]})
+      const proc=Object.assign(new EventEmitter(),{stdin,stdout,stdio:[stdin,stdout,null,config,new PassThrough()]})
       assert.equal(options.killSignal,'SIGKILL')
       calls.push({args,config,proc,signal:options.signal})
-      if (holdConversion) return proc
+      if (holdConversion || args.includes('--pages')) return proc
       stdin.on('finish',()=>{
         stdout.end('%PDF-test')
         setImmediate(()=>proc.emit('close',0))
@@ -106,6 +106,64 @@ async function testCancellation() {
   holdConversion=false
   assert.equal((await open()).engine,'wps')
 }
+async function testPages() {
+  const input=Buffer.from('504b0304','hex')
+  const start=()=>handlers['aw-word-preview'](event,'book',input,'docx','pages')
+  const read=(n,e=event)=>handlers['aw-word-page'](e,'book',n)
+  const frame=payload=>{
+    const size=Buffer.alloc(4)
+    size.writeUInt32BE(payload.length)
+    return Buffer.concat([size,payload])
+  }
+  const png=Buffer.alloc(52)
+  Buffer.from('89504e470d0a1a0a0000000d49484452','hex').copy(png)
+  png.writeUInt32BE(1190,16);png.writeUInt32BE(1683,20)
+  const info={pages:[[595,841],[841,595]]}
+  const header=frame(Buffer.from(JSON.stringify(info)))
+  async function begin(){
+    const pending=start()
+    await tick()
+    const {proc,args}=calls.at(-1)
+    assert(args.includes('--pages'))
+    assert(!args.some(a=>a.includes('input.pdf')))
+    assert.deepEqual(proc.stdio[4].read(),input)
+    proc.stdout.write(header.subarray(0,2))
+    proc.stdout.write(header.subarray(2))
+    assert.deepEqual(await pending,{...info,engine:'wps',preferred:'wps'})
+    return proc
+  }
+  const first=await begin()
+  for(const n of [0,3,1.5,'1'])assert.equal(await read(n),null)
+  assert.equal(await read(1,{...event,senderFrame:{url:'t3code://app/'}}),null)
+  assert.equal(await read(1,{...event,sender:{id:99,mainFrame:event.senderFrame}}),null)
+  const a=read(2),b=read(1)
+  assert.equal(first.stdin.read().toString(),'2\n')
+  const bytes=frame(png)
+  first.stdout.write(bytes.subarray(0,12));first.stdout.write(bytes.subarray(12))
+  assert.deepEqual(await a,png)
+  assert.equal(first.stdin.read().toString(),'1\n')
+  cancel('book');assert.equal(await b,null)
+  const next=await begin()
+  first.emit('close',1)
+  const waiting=read(1)
+  next.stdout.write(Buffer.from([2,0,0,0]))
+  assert.equal(await waiting,null)
+  assert(calls.at(-1).signal.aborted)
+  for(const reason of ['destroyed','render-process-gone','did-navigate']){
+    await begin()
+    const pending=read(1)
+    event.sender.emit(reason)
+    assert.equal(await pending,null)
+    assert(calls.at(-1).signal.aborted)
+    assert.equal(event.sender.listenerCount('destroyed'),0)
+  }
+  const malformed=start()
+  await tick()
+  calls.at(-1).proc.stdout.write(frame(Buffer.from('{"pages":[[-2,4]]}')))
+  assert.equal(await malformed,null)
+  assert(calls.at(-1).signal.aborted)
+  console.log('PASS WPS live page framing, serialization, ownership, cancellation and view teardown')
+}
 async function test() {
   desktop='wps-office-wps.desktop'
   assert.equal((await open()).engine,'wps')
@@ -152,6 +210,7 @@ async function test() {
   }
   desktop='wps-office-wps.desktop'
   await testCancellation()
+  await testPages()
   assert.equal(event.sender.listenerCount('destroyed'),0)
   console.log('PASS Word association, isolation, license, fallback, cancellation and IPC scope')
 }

@@ -13,6 +13,8 @@
   "word-preview": [
     "common/shared/word-preview.cjs",
     "common/ui/word-preview.js",
+    "common/ui/word-pages.js",
+    "tests/word_pages.cjs",
     "common/ui/review-revision.js",
     "tests/office_revision.mjs",
     "tests/review_refresh.cjs",
